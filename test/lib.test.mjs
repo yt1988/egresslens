@@ -135,6 +135,30 @@ test("endpoint tokens: our probes carry the page's token, a 401 renews once, non
   assert.deepEqual(seen, ["Bearer T", ""]);
 });
 
+
+test("only this site's own servers answered: the rows degrade instead of throwing", () => {
+  // an ad blocker or a network that blocks every third party but leaves 1ms.dog's own servers: exits exist, yet no
+  // website abroad answered. This used to throw "Cannot read properties of undefined (reading 'cc')" (#151).
+  const geo = { "203.0.113.9": { cc: "CN", city: "Beijing", asn: 4808, org: "China Unicom" } };
+  // the 443 anchor is the abroad reference; it failed here too, so no website exit is known while echo/STUN answered
+  const own = PROBES.filter(p => p.g === "own" && p.id !== "t443").map(p => ({ ip: "203.0.113.9", probe: p.id }));
+  const E = groupExits(own, geo, GROUP_OF, "off");
+  const F = findings(PROBES, E, {}, "CN");
+  assert.deepEqual(F.route, { s: "none", k: "none", v: {} });
+  assert.deepEqual(F.except, { s: "none", k: "none", v: {} });
+  assert.deepEqual(F.tz, { s: "none", k: "none", v: {} });
+  // UDP answered on the direct line, but there is no website exit to compare it with
+  assert.equal(F.rtc.k, "unknown");
+  assert.equal(verdictOf(F, E), null);
+  // the single-stack hosts alone used to read the missing reference exit's family flags
+  const stack = PROBES.filter(p => p.g === "stack").map(p => ({ ip: p.fam === 6 ? "2001:db8::1" : "203.0.113.9", probe: p.id }));
+  const E2 = groupExits(stack, { ...geo, "2001:db8::1": geo["203.0.113.9"] }, GROUP_OF, "off");
+  const F2 = findings(PROBES, E2, {}, "CN");
+  assert.equal(F2.route.s, "none");
+  assert.deepEqual(F2.except, { s: "none", k: "none", v: {} });
+  assert.equal(F2.tz.s, "none");
+});
+
 test("vantage: who saw an answer", () => {
   assert.equal(vantageOf({ self: 1 }), "cf");
   // our own servers are named by city

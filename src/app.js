@@ -559,7 +559,8 @@
   }
 
   /* ---------- share: the shared dialog (/assets/share/, copied verbatim from 1ms-shell), a link that carries the result ---------- */
-  const verdict = () => verdictOf(S.finds, S.exits) || "split";
+  // no verdict from the rows (nothing outside this site answered): the exits are real but their kind is not readable
+  const verdict = () => verdictOf(S.finds, S.exits) || (S.exits.length ? "unknown" : "split");
   // The link opens the verdict's own page (/<lang>/r/<verdict>/), whose preview card states the verdict;
   // the result itself is in the hash, which never reaches a server
   function shareLink(withPlace) {

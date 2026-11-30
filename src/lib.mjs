@@ -242,17 +242,21 @@ export function findings(probes, exits, cf, tzCc, nat) {
   const none = { s: "none", k: "none", v: {} };
   if (!exits.length) return { route: none, except: none, ai: none, rtc: none, port: none, nat: none, v6: none, tz: none };
   const cn = anchor("cn") || majority(ids("cn"), of), abroad = anchor("intl") || majority([...ids("intl"), ...ids("ai"), ...ids("web")], of) || cn;
+  // The reference exit: what the sites abroad see. When not one of them answered (an ad blocker or a network that
+  // blocks every third party while this site's own servers still answer), there is nothing to compare against; the
+  // rows that need it say so instead of reading a missing exit (the "reading 'cc'" crash of 2026-11-28).
+  const ref = abroad ? byL[abroad] : null;
   const R = {};
   // routing: mainland sites vs. sites abroad
-  R.route = cn && cn !== abroad ? { s: "info", k: "split", v: { a: cn, b: abroad } } : { s: "ok", k: "one", v: { a: abroad } };
+  R.route = !ref ? none : cn && cn !== abroad ? { s: "info", k: "split", v: { a: cn, b: abroad } } : { s: "ok", k: "one", v: { a: abroad } };
   // exceptions: any probe abroad (lookup services, AI, sites, single-stack hosts) on another exit than the rest of the
   // world. A single-stack host is only an exception against a reference exit that has an address of its own family: on
   // a dual-stack line the two families are different exits by nature, and the IPv6 row is where that is judged. When
   // every IPv6-only host is in one group they stand as one item, "@v6" (the IPv6 row says why).
   const odd = {}, v6only = probes.filter(p => p.g === "stack" && p.fam === 6).map(p => p.id);
-  for (const p of probes) if (["intl", "ai", "web", "stack"].includes(p.g) && of[p.id] && !of[p.id].includes(abroad) && !(p.fam && !byL[abroad]["v" + p.fam])) (odd[of[p.id][0]] = odd[of[p.id][0]] || []).push(p.id);
+  if (ref) for (const p of probes) if (["intl", "ai", "web", "stack"].includes(p.g) && of[p.id] && !of[p.id].includes(abroad) && !(p.fam && !ref["v" + p.fam])) (odd[of[p.id][0]] = odd[of[p.id][0]] || []).push(p.id);
   const groups = Object.entries(odd).map(([x, list]) => ({ x, list: v6only.every(id => list.includes(id)) ? ["@v6", ...list.filter(id => !v6only.includes(id))] : list }));
-  R.except = groups.length ? { s: "info", k: "some", v: { groups } } : { s: "ok", k: "none", v: {} };
+  R.except = !ref ? none : groups.length ? { s: "info", k: "some", v: { groups } } : { s: "ok", k: "none", v: {} };
   // AI region: the country ChatGPT and Claude see (their own trace), and whether they serve it
   const seen = AI_CHECK.filter(id => cf[id] && /^[A-Z]{2}$/.test(cf[id].loc || ""));
   if (!seen.length) R.ai = none;
@@ -267,8 +271,9 @@ export function findings(probes, exits, cf, tzCc, nat) {
   const udp = probes.filter(p => p.read === "stun" && of[p.id]).map(p => p.id), udpL = [...new Set(udp.flatMap(id => of[id]))];
   const leaked = udpL.filter(l => byL[l].kind === "direct"), pxUdp = udpL.filter(l => byL[l].kind === "proxy");
   R.rtc = !udp.length ? { s: "ok", k: "none", v: {} }
-    : leaked.length && byL[abroad].kind === "proxy" ? { s: "bad", k: "leak", v: { a: leaked[0] } }
+    : leaked.length && ref && ref.kind === "proxy" ? { s: "bad", k: "leak", v: { a: leaked[0] } }
     : pxUdp.length === udpL.length ? { s: "ok", k: "proxy", v: { a: pxUdp[0] } }
+    : !ref ? { s: "info", k: "unknown", v: { a: udpL[0] } }
     : leaked.length ? { s: "ok", k: "same", v: { a: leaked[0] } }
     : { s: "info", k: "unknown", v: { a: udpL[0] } };
   // Ports and protocols: one server (1ms.dog's own) over TCP and UDP on several ports. The exit most of each saw, and
@@ -293,7 +298,7 @@ export function findings(probes, exits, cf, tzCc, nat) {
     : v6 && v4 && v6 !== v4 && byL[v6].kind === "direct" && byL[v4].kind === "proxy" ? { s: "bad", k: "leak", v: { a: v6 } }
     : { s: "ok", k: "ok", v: { a: v6 || exits.find(e => e.v6).letter } };
   // time zone against the country sites abroad see (mainland China and Hong Kong/Macau count as one here)
-  const cc = byL[abroad].cc;
+  const cc = ref ? ref.cc : "";
   R.tz = !tzCc || !cc ? none
     : cc === tzCc || (tzCc === "CN" && ["HK", "MO"].includes(cc)) ? { s: "ok", k: "ok", v: { a: cc } }
     : { s: "warn", k: "bad", v: { a: tzCc, b: cc } };
