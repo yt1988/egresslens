@@ -254,9 +254,10 @@ export function findings(probes, exits, cf, tzCc, nat) {
   // a dual-stack line the two families are different exits by nature, and the IPv6 row is where that is judged. When
   // every IPv6-only host is in one group they stand as one item, "@v6" (the IPv6 row says why).
   const odd = {}, v6only = probes.filter(p => p.g === "stack" && p.fam === 6).map(p => p.id);
-  // "no exceptions" is a claim about the probes abroad: without a single answer from them there is nothing to compare,
-  // even when a reference exit exists because our own anchor (a server, not a website) answered (#152)
-  const watched = probes.filter(p => ["intl", "ai", "web", "stack"].includes(p.g) && of[p.id]).length;
+  // "no exceptions" is a claim about the third-party probes abroad: without a single answer from them there is
+  // nothing to compare, even when a reference exit exists because our own anchor (a server, not a website) or this
+  // site's own host answered (#152)
+  const watched = probes.filter(p => ["intl", "ai", "web", "stack"].includes(p.g) && !p.self && of[p.id]).length;
   if (ref) for (const p of probes) if (["intl", "ai", "web", "stack"].includes(p.g) && of[p.id] && !of[p.id].includes(abroad) && !(p.fam && !ref["v" + p.fam])) (odd[of[p.id][0]] = odd[of[p.id][0]] || []).push(p.id);
   const groups = Object.entries(odd).map(([x, list]) => ({ x, list: v6only.every(id => list.includes(id)) ? ["@v6", ...list.filter(id => !v6only.includes(id))] : list }));
   R.except = !ref || !watched ? none : groups.length ? { s: "info", k: "some", v: { groups } } : { s: "ok", k: "none", v: {} };
