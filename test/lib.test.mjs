@@ -150,6 +150,13 @@ test("only this site's own servers answered: the rows degrade instead of throwin
   // UDP answered on the direct line, but there is no website exit to compare it with
   assert.equal(F.rtc.k, "unknown");
   assert.equal(verdictOf(F, E), null);
+  // the 443 anchor (our own server) answered, so a reference exit exists, but no website did: "no exceptions" would be
+  // a claim about probes that never answered (#152)
+  const anchorOnly = PROBES.filter(p => p.g === "own").map(p => ({ ip: "203.0.113.9", probe: p.id }));
+  const E3 = groupExits(anchorOnly, geo, GROUP_OF, "off");
+  const F3 = findings(PROBES, E3, {}, "CN");
+  assert.deepEqual(F3.except, { s: "none", k: "none", v: {} });
+  assert.equal(F3.route.s, "ok", "the route row still speaks from the anchors");
   // the single-stack hosts alone used to read the missing reference exit's family flags
   const stack = PROBES.filter(p => p.g === "stack").map(p => ({ ip: p.fam === 6 ? "2001:db8::1" : "203.0.113.9", probe: p.id }));
   const E2 = groupExits(stack, { ...geo, "2001:db8::1": geo["203.0.113.9"] }, GROUP_OF, "off");
