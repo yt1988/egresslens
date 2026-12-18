@@ -210,6 +210,16 @@ test("anchors: path and kind are two dimensions; no owner information is unknown
   assert.equal(verdictOf(findings(PROBES, U, {}, "", null), U), "unknown");
 });
 
+test("exits: HostHatch is a proxy; a lone ISP exit is unknown; explicit privacy data is passed through", () => {
+  const H = { "45.77.1.2": { cc: "US", city: "Los Angeles", asn: 63473, org: "HostHatch" } };
+  const E = groupExits([{ ip: "45.77.1.2", probe: "ipsb" }], H, GROUP_OF, "off");
+  assert.deepEqual(E.map(e => [e.letter, e.kind, e.network]), [["P", "proxy", "hosting"]]);
+  const ONE = { "1.2.3.4": { cc: "US", city: "Austin", asn: 7922, org: "Comcast", networkType: "isp" } };
+  assert.deepEqual(groupExits([{ ip: "1.2.3.4", probe: "ipsb" }], ONE, GROUP_OF, "off").map(e => [e.letter, e.kind, e.network]), [["?", "unknown", "isp"]]);
+  const PX = { "8.8.4.4": { cc: "US", city: "Ashburn", asn: 7922, org: "Comcast", networkType: "isp", privacy: { proxy: true } } };
+  assert.deepEqual(groupExits([{ ip: "8.8.4.4", probe: "ipsb" }], PX, GROUP_OF, "off").map(e => [e.letter, e.kind, e.network]), [["P", "proxy", "proxy"]]);
+});
+
 test("anchors: the routing row compares the anchors, not the group's majority", () => {
   const { seen } = scenario();
   // two mainland sites take another proxy while the anchors and the rest stay where they were: still one route each
@@ -278,9 +288,10 @@ test("checks: one exit, a service on its own route, no WebRTC answer", () => {
   const seen = PROBES.filter(p => p.read !== "stun").map(p => ({ ip: p.fam === 6 ? "2001:db8::1" : "1.2.3.4", probe: p.id }));
   const geo = { "1.2.3.4": { cc: "US", city: "Austin", asn: 7922, org: "Comcast" }, "2001:db8::1": { cc: "US", city: "Austin", asn: 7922, org: "Comcast" } };
   let F = findings(PROBES, groupExits(seen, geo, GROUP_OF, "off"), cfAll("US"), "US");
-  assert.deepEqual(F.route, { s: "ok", k: "one", v: { a: "D" } });
+  // a lone ISP exit has no proxy peer and no local-path evidence: unknown (?), not direct
+  assert.deepEqual(F.route, { s: "ok", k: "one", v: { a: "?" } });
   assert.equal(F.rtc.k, "none");
-  assert.deepEqual(F.v6, { s: "ok", k: "ok", v: { a: "D" } });
+  assert.deepEqual(F.v6, { s: "ok", k: "ok", v: { a: "?" } });
   // ChatGPT and Claude through a US server, the rest local
   const seen2 = seen.map(s => ["chatgpt", "claude"].includes(s.probe) ? { ip: "5.6.7.8", probe: s.probe } : s);
   F = findings(PROBES, groupExits(seen2, { ...geo, "5.6.7.8": { cc: "US", city: "Ashburn", asn: 14618, org: "Amazon.com" } }, GROUP_OF, "off"), cfAll("US"), "US");

@@ -461,6 +461,26 @@
     for (const { ip } of seenAll()) lookup(ip);
     await Promise.allSettled(lookups);
     if (gen !== S.gen) return;
+    // Ownership classification (ASN type, company type, privacy flags) is an optional extra lookup, one per IP;
+    // failures leave the shared fallback tables in charge and never hold the result back.
+    const clsLookups = [], clsLooked = new Set();
+    const classifyIp = ip => {
+      if (!S.geo[ip] || clsLooked.has(ip) || clsLooked.size >= 8) return;
+      clsLooked.add(ip);
+      clsLookups.push(fetch("https://ipinfo.io/widget/demo/" + encodeURIComponent(ip), { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(5000) })
+        .then(r => r.ok ? r.json() : Promise.reject()).then(b => {
+          const c = fromIpinfo(b);
+          if (gen !== S.gen || !c) return;
+          const g0 = S.geo[ip] || (S.geo[ip] = { cc: "", city: "", asn: null, org: "" });
+          if (!g0.cc && c.cc) g0.cc = c.cc; if (!g0.city && c.city) g0.city = c.city;
+          if (!g0.asn && c.asn) g0.asn = c.asn; if (!g0.org && c.org) g0.org = c.org;
+          Object.assign(g0, { networkType: c.networkType, companyType: c.companyType, privacy: c.privacy, isHosting: c.isHosting, isMobile: c.isMobile });
+          live();
+        }).catch(() => {}));
+    };
+    for (const { ip } of seenAll()) classifyIp(ip);
+    await Promise.allSettled(clsLookups);
+    if (gen !== S.gen) return;
     S.exits = groupExits(seenAll(), S.geo, GROUP_OF, S.warp, anchorsOf());
     const cf = Object.fromEntries(PROBES.map(p => [p.id, ((S.res[p.id] || [])[0] || {}).cf]).filter(([, c]) => c));
     const seen = Object.fromEntries(RUNNABLE.filter(isStun).map(p => [p.id, (S.res[p.id] || []).map(r => r.ip)]));

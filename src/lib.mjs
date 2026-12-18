@@ -3,7 +3,8 @@
 //
 // Exit grouping and the direct/proxy/unknown reading come from the site-wide core in src/egress.js (vendored from
 // 1ms.dog; the rules are in its docs/egress-contract.md): this file only adapts its output to what the page shows.
-import { groupExits as coreExitGroups, kindOf as coreKind, pathOf as corePath, AI_BLOCKED as coreAIBlocked, tzCountry as coreTzCountry, endpoints as coreEndpoints } from "./egress.js";
+import { groupExits as coreExitGroups, kindOf as coreKind, pathOf as corePath, AI_BLOCKED as coreAIBlocked, tzCountry as coreTzCountry, endpoints as coreEndpoints, fromIpinfo as coreFromIpinfo } from "./egress.js";
+export const fromIpinfo = coreFromIpinfo;
 import { isRelayIp as relayIp } from "./relay.mjs";
 
 /* ---------- addresses ---------- */
@@ -160,17 +161,22 @@ export function geoOf(geo, ip) {
 // and country, the probes that saw it, and its path (which anchors it follows).
 // Order: direct first, then unknown, then proxies; within a kind by group and how many probes saw it.
 export function groupExits(seen, geo, groupOf, warp, anchors = {}) {
+  const CLASS = ["network", "networkWhy", "networkType", "companyType", "privacy", "isHosting", "isMobile", "vpn"];
   const answers = seen.map(({ ip, probe, stack }) => {
-    const g0 = geoOf(geo, ip);
+    const g0 = geoOf(geo, ip), a = { id: probe, group: groupOf[probe], ip, org: (g0 && g0.org) || "", asn: (g0 && g0.asn) || null };
+    // explicit ownership classification (e.g. fromIpinfo) belongs to the exit, not only to the probe that saw it
+    if (g0) for (const k of CLASS) if (g0[k] != null) a[k] = g0[k];
     // `stack` marks a probe whose host has only one IP family: the core compares those with the reference exit of
     // their own family, so a dual-stack line's v4 and v6 addresses are not read as a split route.
-    return { id: probe, group: groupOf[probe], ip, org: (g0 && g0.org) || "", asn: (g0 && g0.asn) || null, ...(stack ? { stack: true } : {}) };
+    if (stack) a.stack = true;
+    return a;
   });
   // the core keys an exit by its ASN, else by the address's network; the same key is rebuilt from what the core
   // kept (its first address and ASN), so each answer lands in the exit the core put it in
   const keyOf = x => (x.asn ? "as" + x.asn : netOf(x.ip));
-  const E = coreExitGroups(answers).map(c => ({
+  const E = coreExitGroups(answers, { warp }).map(c => ({
     key: keyOf(c), ip: c.ip, core: c, ips: [], probes: [], cc: "", city: "", asn: c.asn, org: c.org,
+    network: c.network, networkWhy: c.networkWhy, evidence: c.evidence,
   }));
   const by = new Map(E.map(e => [e.key, e]));
   for (const { ip, probe } of seen) {
@@ -181,8 +187,9 @@ export function groupExits(seen, geo, groupOf, warp, anchors = {}) {
     if (g0) { e.cc = e.cc || g0.cc || ""; e.city = e.city || g0.city || ""; e.asn = e.asn || g0.asn || null; e.org = e.org || g0.org || ""; }
   }
   for (const e of E) {
-    const k = coreKind(e, { warp });
-    e.kind = k.kind;                          // direct, proxy, or unknown: no owner information, never read as direct
+    const k = coreKind(e.core, { warp });
+    e.kind = k.kind;                          // direct, proxy, or unknown: no owner/path evidence, never read as direct
+    e.why = k.why;
     e.dc = k.why === "dc" || k.why === "vpn"; // the data-centre or VPN name that made it a proxy
     e.warp = k.why === "warp";
     e.path = corePath(e.core, anchors);       // cn, intl, both, other, or unknown-path

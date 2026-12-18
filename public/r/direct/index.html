@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script>(function(){var d=document.documentElement,th=null,s=null;try{th=localStorage.getItem("egress:theme");s=localStorage.getItem("egress:lang")}catch(e){}if(th==="light"||th==="dark")d.setAttribute("data-theme",th);if(/^#r=/.test(location.hash))d.setAttribute("data-shared","");if(!d.hasAttribute("data-root"))return;var P=JSON.parse(d.getAttribute("data-paths")||"{}"),l=null;try{var q=new URLSearchParams(location.search).get("lang");if(P[q])l=q}catch(e){}if(!l&&P[s])l=s;for(var ls=navigator.languages||[navigator.language||"en"],i=0;!l&&!s&&i<ls.length;i++){var x=String(ls[i]).toLowerCase(),b=x.split("-")[0];l=b==="zh"?(/tw|hk|mo|hant/.test(x)?"zh-TW":"zh-CN"):P[b]?b:null}if(l&&l!==d.lang)location.replace(P[l]+location.hash)})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>No proxy: every site sees your local IP · EgressLens</title>
+<title>Direct: traffic takes your local path · EgressLens</title>
 <meta name="description" content="See the full result: which exit each site sees, how traffic is split and whether anything leaks. Then test your own.">
 <meta name="robots" content="noindex, follow">
 <meta name="theme-color" content="#f6f6f7" media="(prefers-color-scheme: light)">
@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="1ms.dog">
-<meta property="og:title" content="No proxy: every site sees your local IP · EgressLens">
+<meta property="og:title" content="Direct: traffic takes your local path · EgressLens">
 <meta property="og:description" content="See the full result: which exit each site sees, how traffic is split and whether anything leaks. Then test your own.">
 <meta property="og:url" content="https://egress.1ms.dog/r/direct/">
 <meta property="og:locale" content="en_US">
@@ -108,12 +108,12 @@
 <details><summary>How does it know what ChatGPT or Claude sees?</summary><p>Through a public address Cloudflare provides. ChatGPT, Claude and many other sites sit behind Cloudflare, which answers /cdn-cgi/trace on their own domain with the IP that connected, and lets any page read it. Your browser connects to chatgpt.com as usual, through whatever route your rules pick, and reads back the IP chatgpt.com saw.</p></details>
 <details><summary>What is a WebRTC leak?</summary><p>A path your proxy doesn't cover, where your real IP can slip out. WebRTC is what browsers use for video calls. It asks a STUN server for your public IP over UDP. Many proxies only carry TCP, so this UDP request leaves through your own line, and any web page can read the answer without a prompt. If a STUN server sees your local IP while websites see the proxy, this page reports a leak. To close it, turn on UDP forwarding or TUN mode in your proxy app, or limit WebRTC with a browser extension.</p></details>
 <details><summary>What is an IPv6 leak?</summary><p>If your proxy only handles IPv4 but your line also has IPv6, connections over IPv6 can go around the proxy. The IPv6-only checkpoints show which exit your IPv6 traffic really takes. If it leaks, let the proxy handle IPv6 too, or turn IPv6 off on your device or router.</p></details>
-<details><summary>How do you tell local and proxy exits apart?</summary><p>By who owns the IP. An IP registered to a cloud or hosting company (Amazon, Google Cloud, Alibaba, DigitalOcean…) is labeled a proxy; the first one owned by an internet provider is taken as your local line. So a residential proxy, or a VPN running on a provider's network, can't be told apart this way.</p></details>
+<details><summary>How do you tell local and proxy exits apart?</summary><p>From two separate things: which kind of network owns the IP, and the path evidence. An IP classified as a data centre, VPN or proxy network is a proxy; an ordinary ISP network is not automatically direct, because a residential proxy can also exit from an ISP IP. A non-proxy exit is called direct only when another proxy exit exists and this exit is also seen by local-path probes (UDP, mainland China, single-stack); otherwise the result is unknown. When IP ownership data is unavailable, the shared hosting and VPN tables are the fallback.</p></details>
 <details><summary>What does the “This site (Tokyo)” group test?</summary><p>A server of this site's own, in Tokyo. The other checkpoints change the destination; this group keeps it and changes the port and protocol: the same address over TCP on 443, 4433, 8080, 8443, 9443 and 10443, and over UDP (STUN) on 3478, 19302, 51820 and 40000. If the exit still differs, your proxy routes by port or protocol, for example it only handles TCP. The 443 check also reads the MSS (the most data one TCP packet carries): well under the usual 1460, the line probably has a tunnel such as a VPN. Some ISP tunnels and mobile networks do this too, so it is only a hint.</p></details>
 <details><summary>Is my result sent to this site?</summary><p>No. Your browser talks to each checkpoint directly; this site only serves static files and never sees your result. This site's own checkpoints (“This site (Cloudflare)”, “This site (Shanghai)” and the “This site (Tokyo)” group) see the IP and port you connect from, send them straight back to you and keep no record. Two more things are your choice: Share puts the result in the link after the #, a part that is never sent to the server when the link opens; Report a problem attaches a summary of this run, without IP addresses. Use Hide IPs before taking a screenshot.</p></details>
 </dialog>
 <script type="application/json" id="data">{"lang":"en","paths":{"en":"/r/direct/","zh-CN":"/zh-cn/r/direct/","zh-TW":"/zh-tw/r/direct/","ja":"/ja/r/direct/","ko":"/ko/r/direct/","es":"/es/r/direct/","fr":"/fr/r/direct/","de":"/de/r/direct/","pt":"/pt/r/direct/","ru":"/ru/r/direct/"},"home":{"en":"/","zh-CN":"/zh-cn/","zh-TW":"/zh-tw/","ja":"/ja/","ko":"/ko/","es":"/es/","fr":"/fr/","de":"/de/","pt":"/pt/","ru":"/ru/"},"focus":"","focusGroup":""}</script>
-<script src="/assets/l.en.248bf11757.js"></script>
-<script src="/assets/app.29fad8e258.js" defer></script>
+<script src="/assets/l.en.92ca661d8c.js"></script>
+<script src="/assets/app.f095573e04.js" defer></script>
 </body>
 </html>
