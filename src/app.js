@@ -354,7 +354,7 @@
   }
   function setProg(d, n) {
     runD = d; runN = n; updateRunning();
-    $("#prog").classList.toggle("end", S.done); $("#prog i").style.transform = `scaleX(${n ? d / n : 0})`; $("#progTxt").textContent = !S.gen ? "" : S.done ? t("done", { n }) : t("progress", { d, n });
+    $("#progTxt").textContent = !S.gen ? "" : S.done ? t("done", { n }) : t("progress", { d, n });
     if (EMBED && S.gen) { post({ type: "progress", done: d, total: n, text: $("#progTxt").textContent }); sendSize(); }
   }
 
