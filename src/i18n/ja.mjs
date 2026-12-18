@@ -48,6 +48,7 @@ export default {
   wait: "待機中…",
   progress: "{d} / {n} か所",
   done: "{n} か所をチェック",
+  run_prog: "チェック {d}/{n}",
   run_found: "出口を {n} 本検出",
   rerun: "もう一度チェック",
   running: "チェック中…",

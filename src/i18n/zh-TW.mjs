@@ -48,6 +48,7 @@ export default {
   wait: "等待中…",
   progress: "{d} / {n} 個檢測點",
   done: "共 {n} 個檢測點",
+  run_prog: "檢測點 {d}/{n}",
   run_found: "已找到 {n} 條出口",
   rerun: "重新檢測",
   running: "檢測中…",

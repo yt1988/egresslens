@@ -50,6 +50,7 @@ export default {
   wait: "Waiting…",
   progress: "{d} / {n} checked",
   done: "{n} checks",
+  run_prog: "Checkpoints {d}/{n}",
   run_found: "Found {n} exits",
   rerun: "Run again",
   running: "Checking…",

@@ -48,6 +48,7 @@ export default {
   wait: "기다리는 중…",
   progress: "{d} / {n}곳 확인",
   done: "{n}곳 확인",
+  run_prog: "검사 {d}/{n}",
   run_found: "출구 {n}개 발견",
   rerun: "다시 확인",
   running: "확인 중…",

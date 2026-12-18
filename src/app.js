@@ -348,7 +348,7 @@
   function updateRunning() {
     const lp = $("#runProg"), lf = $("#runFound"), fill = $("#runFill");
     if (!lp || S.done) return;
-    lp.textContent = t("progress", { d: runD, n: runN || RUNS.length });
+    lp.textContent = t("run_prog", { d: runD, n: runN || RUNS.length });
     lf.textContent = t("run_found", { n: S.exits.length });
     if (fill) fill.style.transform = `scaleX(${runN ? Math.min(1, runD / runN) : 0})`;
   }
@@ -563,6 +563,7 @@
     // Share sits beside the verdict and only exists once a result is in.
     const running = !S.done && (S.gen > 0 || S.shared);
     box.hidden = !(on || running);
+    box.classList.toggle("running", running);
     share.hidden = !on;
     if (box.hidden) return;
     if (running) {
