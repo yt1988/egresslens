@@ -128,7 +128,7 @@
 
   /* ---------- state and rendering ---------- */
   // shared: a result from a link being shown (no addresses; nothing is tested until the visitor asks)
-  const S = { res: {}, ok: {}, ms: {}, why: {}, geo: {}, warp: "off", exits: [], finds: [], odd: {}, done: false, gen: 0, shared: null };
+  const S = { res: {}, ok: {}, ms: {}, why: {}, geo: {}, warp: "off", exits: [], finds: [], odd: {}, done: false, phase: "", gen: 0, shared: null };
   // The two route anchors' addresses (src/probes.mjs, anchor: "cn" | "intl"): an exit's path is which of them it
   // follows, and the routing row compares the two. Empty until each anchor answers.
   const anchorsOf = () => Object.fromEntries(PROBES.filter(p => p.anchor)
@@ -343,7 +343,17 @@
     v.querySelectorAll(".xl").forEach(a => a.remove());
     d.innerHTML = f.s === "none" ? "" : v.innerHTML;
   }
+  let runD = 0, runN = 0;
+  function updateRunning() {
+    const txt = $("#runTxt"), fill = $("#runFill");
+    if (!txt || S.done) return;
+    txt.textContent = S.phase === "lookup" ? t("run_lookup")
+      : S.exits.length ? t("run_exits", { n: S.exits.length })
+      : t("run_ask", { n: RUNS.length });
+    if (fill) fill.style.transform = `scaleX(${runN ? Math.min(1, runD / runN) : 0})`;
+  }
   function setProg(d, n) {
+    runD = d; runN = n; updateRunning();
     $("#prog").classList.toggle("end", S.done); $("#prog i").style.transform = `scaleX(${n ? d / n : 0})`; $("#progTxt").textContent = !S.gen ? "" : S.done ? t("done", { n }) : t("progress", { d, n });
     if (EMBED && S.gen) { post({ type: "progress", done: d, total: n, text: $("#progTxt").textContent }); sendSize(); }
   }
@@ -403,7 +413,7 @@
   const live = () => { if (raf) return; raf = requestAnimationFrame(() => {
     raf = 0; if (S.done) return;
     S.exits = groupExits(seenAll().filter(s => geoOf(S.geo, s.ip)), S.geo, GROUP_OF, S.warp, anchorsOf());
-    renderExits(); renderChips(); renderFocus();
+    renderExits(); renderChips(); renderFocus(); updateRunning();
   }); };
   // A landing page tests only what it is about: its own probes, and the mainland and abroad baselines that tell the
   // direct exit from the proxy. (The abroad anchor lives in the Tokyo server group, which a landing page leaves out:
@@ -413,7 +423,8 @@
     leaveShared();
     const gen = ++S.gen;
     // clear everything the last run showed: exits, findings, and every probe row
-    Object.assign(S, { res: {}, ok: {}, ms: {}, why: {}, geo: {}, warp: "off", exits: [], finds: {}, odd: {}, done: false, err: false });
+    Object.assign(S, { res: {}, ok: {}, ms: {}, why: {}, geo: {}, warp: "off", exits: [], finds: {}, odd: {}, done: false, phase: "probes", err: false });
+    runD = 0; runN = 0;
     renderExits(); renderGroups(); renderChecks(); renderFocus();
     $("#run").disabled = true; $("#run").classList.add("busy"); $("#run span").textContent = t("running"); renderVerdict();
     for (const p of PROBES) { renderRow(p); const c = document.querySelector("#p-" + p.id + " .pl"); if (c) c.innerHTML = ""; }
@@ -451,6 +462,7 @@
     }));
     clearTimeout(blockT);
     if (gen !== S.gen) return;
+    S.phase = "lookup"; updateRunning();
     for (const { ip } of seenAll()) lookup(ip);
     await Promise.allSettled(lookups);
     if (gen !== S.gen) return;
@@ -478,7 +490,7 @@
     const cf = Object.fromEntries(PROBES.map(p => [p.id, ((S.res[p.id] || [])[0] || {}).cf]).filter(([, c]) => c));
     S.finds = findings(PROBES, S.exits, cf);
     S.odd = oddProbes(PROBES, S.exits);
-    S.done = true;
+    S.done = true; S.phase = "";
     renderExits(); renderChips(); renderChecks(); renderFocus(); for (const p of PROBES) renderRow(p); setProg(RUNS.length, RUNS.length);
     $("#run").disabled = false; $("#run").classList.remove("busy"); $("#run span").textContent = t("rerun"); renderVerdict();
     if (EMBED && !won) blocked();
@@ -554,10 +566,11 @@
     share.hidden = !on;
     if (box.hidden) return;
     if (running) {
-      $("#vTxt").innerHTML = '<span class="v-skel"></span>';
+      $("#vTxt").innerHTML = '<span class="v-run"><span class="v-run-t" id="runTxt"></span><span class="v-runbar" aria-hidden="true"><i id="runFill"></i></span></span>';
       delete box.dataset.v;
       box.classList.remove("bad");
       share.disabled = true;
+      updateRunning();
       return;
     }
     $("#vTxt").textContent = t("vh_" + v);
