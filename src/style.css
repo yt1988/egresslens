@@ -134,11 +134,15 @@ ul { list-style: none; margin: 0; padding: 0; }
 .fr[data-r="except"] .fr-v .exc-line { display: block; }
 .fr[data-r="except"] .fr-v .exc-line + .exc-line { margin-top: 3px; }
 
-/* the AI region and the warning rows: bold label, then the detail */
+/* the AI region and the warning rows: bold label, then the detail; min-heights reserve the typical wrapped lines
+   so the card holds its height from running to finished (two lines desktop, three on narrow screens) */
 .fgroup-ai { margin-top: 2px; }
 .fr[data-r="ai"] { border-top: 1px solid var(--line); padding: 12px 0 2px; }
 .fr[data-r="rtc"], .fr[data-r="v6"], .fr[data-r="tz"] { padding: 11px 0; }
 .fgroup .frows > .fr[data-r="rtc"]:first-child { border-top: 0; padding-top: 4px; }
+.fr[data-r="ai"] .fr-v { min-height: 41px; }
+.fr[data-r="rtc"] .fr-v { min-height: 41px; }
+.fr[data-r="except"] .fr-v { min-height: 44px; }
 .fr[data-r="rtc"] .fr-v, .fr[data-r="v6"] .fr-v, .fr[data-r="tz"] .fr-v, .fr[data-r="ai"] .fr-v { color: var(--muted); }
 /* expiry note: no port check row; the dedicated port probes stay in the probe list */
 
@@ -262,6 +266,7 @@ svg.xi { width: .95em; height: .95em; flex: none; }
   .fo-r { grid-template-columns: minmax(0, 8fr) minmax(0, 12fr) minmax(0, 6fr); }
   .pr { grid-template-columns: minmax(0, 10fr) minmax(0, 9fr) 62px; }
   .pco, .pms { display: none; }
+  .fr[data-r="ai"] .fr-v { min-height: 61px; }
 }
 @media (max-width: 520px) {
   .brand-name { display: none; }
@@ -279,6 +284,8 @@ svg.xi { width: .95em; height: .95em; flex: none; }
   .ex-more { padding: 10px 12px 12px; }
   .sec-h { margin-bottom: 6px; }
   .fr[data-r="except"] { grid-template-columns: max-content minmax(0, 1fr); }
+  .fr[data-r="route"] .fr-v { min-height: 44px; }
+  .fr[data-r="rtc"] .fr-v { min-height: 61px; }
   .xl { white-space: normal; }
 }
 @media (max-width: 420px) {
