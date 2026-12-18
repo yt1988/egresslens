@@ -146,7 +146,6 @@ test("only this site's own servers answered: the rows degrade instead of throwin
   const F = findings(PROBES, E, {}, "CN");
   assert.deepEqual(F.route, { s: "none", k: "none", v: {} });
   assert.deepEqual(F.except, { s: "none", k: "none", v: {} });
-  assert.deepEqual(F.tz, { s: "none", k: "none", v: {} });
   // UDP answered on the direct line, but there is no website exit to compare it with
   assert.equal(F.rtc.k, "unknown");
   assert.equal(verdictOf(F, E), null);
@@ -163,7 +162,6 @@ test("only this site's own servers answered: the rows degrade instead of throwin
   const F2 = findings(PROBES, E2, {}, "CN");
   assert.equal(F2.route.s, "none");
   assert.deepEqual(F2.except, { s: "none", k: "none", v: {} });
-  assert.equal(F2.tz.s, "none");
 });
 
 test("vantage: who saw an answer", () => {
@@ -245,7 +243,7 @@ const cfAll = loc => Object.fromEntries(["chatgpt", "openai", "claude", "anthrop
 test("checks: split routing, AI region, WebRTC and IPv6 leaks, time zone", () => {
   const { seen } = scenario();
   const F = findings(PROBES, groupExits(seen, BOTH(), GROUP_OF, "off"), cfAll("JP"), "CN");
-  assert.deepEqual(Object.keys(F).sort(), ["ai", "except", "port", "route", "rtc", "tz", "v6"]);
+  assert.deepEqual(Object.keys(F).sort(), ["ai", "except", "route", "rtc", "v6"]);
   assert.equal("nat" in F, false, "NAT type was removed from the tool");
   assert.deepEqual(F.route, { s: "info", k: "split", v: { a: "D", b: "P" } });
   // the IPv6-only hosts take the local line: one exception item, consistent with the IPv6 row below
@@ -253,21 +251,20 @@ test("checks: split routing, AI region, WebRTC and IPv6 leaks, time zone", () =>
   assert.deepEqual(F.ai, { s: "ok", k: "ok", v: { x: "P", c: "JP", dc: true } });
   assert.deepEqual(F.rtc, { s: "bad", k: "leak", v: { a: "D" } });
   assert.deepEqual(F.v6, { s: "bad", k: "leak", v: { a: "D" } });
-  assert.deepEqual(F.tz, { s: "warn", k: "bad", v: { a: "CN", b: "JP" } });
-  // the same Tokyo server: TCP through the proxy, UDP on the local line
-  assert.deepEqual(F.port, { s: "warn", k: "tcponly", v: { a: "P", b: "D", groups: [] } });
 });
 
-test("checks: ports and protocols on one server", () => {
+test("checks: the port-protocol and time-zone rows were removed; an odd port probe still stands out", () => {
   const { seen } = scenario();
-  // TCP 8443 alone goes direct; UDP blocked altogether
+  // TCP 8443 alone goes direct; the row is no longer a finding, but the probe row still stands out
   const s2 = seen.filter(x => !/^u\d/.test(x.probe)).map(x => x.probe === "t8443" ? { ...x, ip: LOCAL4 } : x);
-  const F = findings(PROBES, groupExits(s2, BOTH(), GROUP_OF, "off"), cfAll("JP"), "JP");
-  assert.deepEqual(F.port, { s: "info", k: "noudp", v: { a: "P", groups: [{ x: "D", list: ["t8443"] }] } });
-  assert.equal(oddProbes(PROBES, groupExits(s2, BOTH(), GROUP_OF, "off")).t8443.k, "odd");
-  // nothing from the server at all
-  const F2 = findings(PROBES, groupExits(seen.filter(x => !/^[tu]\d/.test(x.probe)), BOTH(), GROUP_OF, "off"), cfAll("JP"), "JP");
-  assert.equal(F2.port.s, "none");
+  const exits2 = groupExits(s2, BOTH(), GROUP_OF, "off");
+  const F = findings(PROBES, exits2, cfAll("JP"), "JP");
+  assert.equal("port" in F, false);
+  assert.equal("tz" in F, false);
+  assert.equal(oddProbes(PROBES, exits2).t8443.k, "odd");
+  // the same with the server's probes excluded: no findings rows for them
+  const exits3 = groupExits(seen.filter(x => !/^[tu]\d/.test(x.probe)), BOTH(), GROUP_OF, "off");
+  assert.equal("port" in findings(PROBES, exits3, cfAll("JP"), "JP"), false);
 });
 
 test("tunnel hint from the MSS", () => {
@@ -282,7 +279,6 @@ test("checks: AI services that see an unsupported region", () => {
   const cf = { ...cfAll("JP"), claude: { loc: "HK" }, anthropic: { loc: "HK" } };
   const F = findings(PROBES, groupExits(seen, BOTH(), GROUP_OF, "off"), cf, "JP");
   assert.deepEqual(F.ai, { s: "bad", k: "bad", v: { list: ["claude", "anthropic"], c: "HK" } });
-  assert.equal(F.tz.s, "ok");
 });
 
 test("checks: one exit, a service on its own route, no WebRTC answer", () => {
@@ -395,11 +391,13 @@ test("WebRTC: a leak even when one site abroad is routed direct", () => {
   assert.equal(oddProbes(PROBES, exits)["stun-cf"].k, "leak");
 });
 
-test("NAT type detection was removed: no nat row and no NAT fields in a result", () => {
+test("checks: NAT type and port/time-zone rows are not part of the result any more", () => {
   const { seen } = scenario();
   const exits = groupExits(seen, BOTH(), GROUP_OF, "off");
   const F = findings(PROBES, exits, {}, "CN");
   assert.equal("nat" in F, false);
+  assert.equal("port" in F, false);
+  assert.equal("tz" in F, false);
   assert.equal(srflxOf("candidate:1 1 udp 1677729535 114.254.73.157 60797 typ srflx raddr 0.0.0.0 rport 0 generation 0"), LOCAL4);
   assert.equal(srflxOf("candidate:1 1 udp 2122260223 abc.local 60797 typ host generation 0"), null);
 });

@@ -281,7 +281,7 @@
       }
       li.classList.add("st-" + f.s); st.textContent = ST[f.s];
       li.classList.toggle("focus", row === D.focus);
-      val.innerHTML = (f.s === "none" ? esc(t("v_none")) : f.k === "some" ? v.groups : t(`v_${row}_${f.k}`, v) + (row === "port" && v.groups ? " · " + v.groups : "") + (f.v.dc ? esc(t("v_dc")) : "")) +
+      val.innerHTML = (f.s === "none" ? esc(t("v_none")) : f.k === "some" ? v.groups : t(`v_${row}_${f.k}`, v) + (f.v.dc ? esc(t("v_dc")) : "")) +
         // a WebRTC leak or split routing: the privacy check shows what else gives the visitor away
         (WHO && ((row === "rtc" && f.s === "bad") || (row === "route" && f.k === "split")) ? ` <a class="xl" href="${esc(WHO + D.home[LANG])}" target="_blank" rel="noopener">${esc(t("who_link"))}${EXT}</a>` : "") +
         // the AI region: the unlock check tries each AI service from this route
@@ -289,7 +289,7 @@
     }
     const wn = $("#warnN");
     if (wn) {
-      const n = S.done ? ["rtc", "v6", "tz"].filter(r => S.finds[r] && (S.finds[r].s === "bad" || S.finds[r].s === "warn")).length : 0;
+      const n = S.done ? ["rtc", "v6"].filter(r => S.finds[r] && (S.finds[r].s === "bad" || S.finds[r].s === "warn")).length : 0;
       wn.textContent = n ? String(n) : ""; wn.hidden = !n;
     }
   }
@@ -476,7 +476,7 @@
     if (gen !== S.gen) return;
     S.exits = groupExits(seenAll(), S.geo, GROUP_OF, S.warp, anchorsOf());
     const cf = Object.fromEntries(PROBES.map(p => [p.id, ((S.res[p.id] || [])[0] || {}).cf]).filter(([, c]) => c));
-    S.finds = findings(PROBES, S.exits, cf, tzCc());
+    S.finds = findings(PROBES, S.exits, cf);
     S.odd = oddProbes(PROBES, S.exits);
     S.done = true;
     renderExits(); renderChips(); renderChecks(); renderFocus(); for (const p of PROBES) renderRow(p); setProg(RUNS.length, RUNS.length);
@@ -524,7 +524,7 @@
       if (r.why) S.why[p.id] = r.why; else S.res[p.id] = [{ ip: "", cf: r.cf }];
     }
     const cf = Object.fromEntries(Object.entries(R.rows).filter(([, r]) => r.cf && !r.why).map(([id, r]) => [id, r.cf]));
-    S.finds = findings(PROBES, S.exits, cf, R.tz);
+    S.finds = findings(PROBES, S.exits, cf);
     S.odd = oddProbes(PROBES, S.exits);
     eye.hidden = true;
     renderExits(); renderChips(); renderChecks(); renderGroups(); renderFocus(); renderVerdict(); for (const p of PROBES) renderRow(p);
@@ -746,7 +746,7 @@
       ...(e.dc ? { dc: 1 } : {}), ...(e.warp ? { warp: 1 } : {}), ...(e.relay ? { relay: 1 } : {}), ...(e.v4 ? { v4: 1 } : {}), ...(e.v6 ? { v6: 1 } : {}),
       ...(tunOf(e) ? { tun: tunOf(e) } : {}),
     }));
-    // the check rows as the page decided them. Their "which probes" lists (except/port) are left out: the same
+    // the check rows as the page decided them. Their "which probes" lists (except) are left out: the same
     // evidence is in each exit's probes, and the dialog cuts the JSON at 6 KB
     const checks = Object.fromEntries(CHECKS.filter(r => S.finds[r]).map(r => {
       const f = S.finds[r], v = { ...f.v };
@@ -760,7 +760,7 @@
       ...(Object.keys(fail).length ? { fail } : {}),
     };
     // what a visitor most often says is wrong, as "what it read" one-tap answers: each exit, the routing row, then
-    // every check that did not come out clean (leak, exceptions, ports, time zone…)
+    // every check that did not come out clean (leak, exceptions…)
     const picks = [];
     for (const e of S.exits) picks.push(rpPick(`${e.letter}${t("colon")}${[e.cc ? country(e.cc) : "?", t("k_" + e.kind)].join(" · ")}`));
     for (const r of CHECKS) {

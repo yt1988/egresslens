@@ -117,13 +117,12 @@ export async function build({ check = false } = {}) {
     const groupsOf = (first, only) => [first, ...GROUPS.filter(g => g !== first)].filter(g => g && (!only || only.includes(g)))
       .map(g => `<div class="pg" data-g="${g}"${g === "own" || g === "owncn" ? " hidden" : ""}><h3>${esc(T("g_" + g))}<b class="pg-n"></b></h3>` +
         (NOTE[g] || []).map(k => `<p class="pg-note">${esc(T(k))}</p>`).join("") + `<ul>${PROBES.filter(p => p.g === g).map(row).join("")}</ul></div>`).join("\n");
-    // the findings column: routing, AI region, warnings and the port check, each grouped as the result reads
+    // the findings column: routing, AI region, then the WebRTC and IPv6 checks
     const checkRow = r => `<li class="fr" data-r="${r}"><i class="st"></i><span class="fr-l" data-colon="${esc(T("colon"))}">${esc(T("r_" + r))}</span><span class="fr-v"><span class="bar"></span></span></li>`;
     const checks =
       `<div class="fgroup"><div class="sec-h"><span>${esc(T("split_h"))}</span></div><ul class="frows">${checkRow("route")}${checkRow("except")}</ul></div>` +
       `<div class="fgroup fgroup-ai"><ul class="frows">${checkRow("ai")}</ul></div>` +
-      `<div class="fgroup"><div class="sub-h"><span>${esc(T("warn_h"))}</span><span class="nbadge" id="warnN" hidden></span></div><ul class="frows">${checkRow("rtc")}${checkRow("v6")}${checkRow("tz")}</ul></div>` +
-      `<ul class="frows frows-rest">${checkRow("port")}</ul>`;
+      `<div class="fgroup"><div class="sub-h"><span>${esc(T("warn_h"))}</span><span class="nbadge" id="warnN" hidden></span></div><ul class="frows">${checkRow("rtc")}${checkRow("v6")}</ul></div>`;
     const faqOf = list => list.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("\n");
     const langOpts = langs.map(([l, , , nm]) => `<option value="${l}"${l === lang ? " selected" : ""}>${esc(nm)}</option>`).join("");
     const home = Object.fromEntries(langs.map(([l, sl]) => [l, path(sl)]));

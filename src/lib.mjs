@@ -232,11 +232,11 @@ function majority(ids, of) {
 }
 const AI_CHECK = ["chatgpt", "openai", "claude", "anthropic"];
 // The check table. probes: the PROBES list; exits: groupExits(); cf: probe id → its Cloudflare trace ({ loc } = the
-// country that site sees); tzCc: country of the browser's time zone.
-// Returns one row per check, always the same seven: { route, except, ai, rtc, v6, tz, port }, each { s, k, v }:
+// country that site sees).
+// Returns one row per check, always the same five: { route, except, ai, rtc, v6 }, each { s, k, v }:
 // s the status ("ok" | "warn" | "bad" | "info" | "none"), k the wording's variant, v the values it needs
 // (exit labels, probe ids, country codes).
-export function findings(probes, exits, cf, tzCc) {
+export function findings(probes, exits, cf) {
   const of = exitOfProbe(exits), byL = Object.fromEntries(exits.map(e => [e.letter, e]));
   const ids = g => probes.filter(p => p.g === g).map(p => p.id);
   // The two anchor probes sit at destinations no split-tunnel list carries, so each shows the route mainland China
@@ -244,7 +244,7 @@ export function findings(probes, exits, cf, tzCc) {
   // share link, which has no anchor rows).
   const anchor = k => { const p = probes.find(x => x.anchor === k); return p && of[p.id] ? of[p.id][0] : null; };
   const none = { s: "none", k: "none", v: {} };
-  if (!exits.length) return { route: none, except: none, ai: none, rtc: none, v6: none, tz: none, port: none };
+  if (!exits.length) return { route: none, except: none, ai: none, rtc: none, v6: none };
   const cn = anchor("cn") || majority(ids("cn"), of), abroad = anchor("intl") || majority([...ids("intl"), ...ids("ai"), ...ids("web")], of) || cn;
   // The reference exit: what the sites abroad see. When not one of them answered (an ad blocker or a network that
   // blocks every third party while this site's own servers still answer), there is nothing to compare against; the
@@ -284,29 +284,12 @@ export function findings(probes, exits, cf, tzCc) {
     : !ref ? { s: "info", k: "unknown", v: { a: udpL[0] } }
     : leaked.length ? { s: "ok", k: "same", v: { a: leaked[0] } }
     : { s: "info", k: "unknown", v: { a: udpL[0] } };
-  // Ports and protocols: one server (1ms.dog's own) over TCP and UDP on several ports. The exit most of each saw, and
-  // any port on another exit than the rest of its protocol.
-  const own = probes.filter(p => p.g === "own"), oTcp = own.filter(p => p.read !== "stun"), oUdp = own.filter(p => p.read === "stun");
-  const tcp = majority(oTcp.map(p => p.id), of), udpO = majority(oUdp.map(p => p.id), of), pOdd = {};
-  for (const p of own) { const want = p.read === "stun" ? udpO : tcp, l = of[p.id]; if (l && want && !l.includes(want)) (pOdd[l[0]] = pOdd[l[0]] || []).push(p.id); }
-  const pv = { groups: Object.entries(pOdd).map(([x, list]) => ({ x, list })) }, pi = pv.groups.length ? "info" : "ok";
-  R.port = !tcp && !udpO ? none
-    : !udpO ? { s: "info", k: "noudp", v: { a: tcp, ...pv } }
-    : !tcp ? { s: "info", k: "udp", v: { b: udpO, ...pv } }
-    : tcp === udpO ? { s: pi, k: "same", v: { a: tcp, ...pv } }
-    : byL[udpO].kind === "direct" && byL[tcp].kind === "proxy" ? { s: "warn", k: "tcponly", v: { a: tcp, b: udpO, ...pv } }
-    : { s: "info", k: "split", v: { a: tcp, b: udpO, ...pv } };
   // IPv6: the IPv6-only hosts see the direct line while IPv4 goes through a proxy
   const v4 = majority(probes.filter(p => p.g === "stack" && p.fam === 4).map(p => p.id), of);
   const v6 = majority(probes.filter(p => p.g === "stack" && p.fam === 6).map(p => p.id), of);
   R.v6 = !v6 && !exits.some(e => e.v6) ? { s: "info", k: "none", v: {} }
     : v6 && v4 && v6 !== v4 && byL[v6].kind === "direct" && byL[v4].kind === "proxy" ? { s: "bad", k: "leak", v: { a: v6 } }
     : { s: "ok", k: "ok", v: { a: v6 || exits.find(e => e.v6).letter } };
-  // time zone against the country sites abroad see (mainland China and Hong Kong/Macau count as one here)
-  const cc = ref ? ref.cc : "";
-  R.tz = !tzCc || !cc ? none
-    : cc === tzCc || (tzCc === "CN" && ["HK", "MO"].includes(cc)) ? { s: "ok", k: "ok", v: { a: cc } }
-    : { s: "warn", k: "bad", v: { a: tzCc, b: cc } };
   return R;
 }
 // Probe rows that stand out, by probe id: { k: "odd", x, y } a probe on another exit (x) than most of its kind (y:
@@ -329,8 +312,8 @@ export function oddProbes(probes, exits) {
   }
   return out;
 }
-// the rows in the order the page shows them: routing, AI region, what needs attention, ports
-export const CHECKS = ["route", "except", "ai", "rtc", "v6", "tz", "port"];
+// the rows in the order the page shows them: routing, AI region, WebRTC and IPv6
+export const CHECKS = ["route", "except", "ai", "rtc", "v6"];
 
 /* ---------- share links ---------- */
 // The headline of a result, for the share image and the link's preview card: "leak" (WebRTC or IPv6 skips the proxy),

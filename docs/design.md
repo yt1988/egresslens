@@ -95,6 +95,10 @@ every UDP port went direct, which no other probe could have shown.
   group, every visitor's path to it is the one measured: a visitor abroad crosses a border to reach it, and even one in
   another province takes that province's route. The group and its row describe that route — its ports, its exit —
   never "domestic speed" or how fast the site is from mainland China.
+- **No dedicated ports row (2026-12-18).** The result no longer draws a "ports and protocols" finding: the own-server
+  port probes stay as checkpoints in the probe list (an exit that changes by port still shows up there and in the
+  exit grouping), but the page does not summarise them in the findings column. The time-zone finding row was removed
+  the same day; the share link still carries the time-zone country for old links and reports.
 
 ## The tunnel hint from the MSS
 

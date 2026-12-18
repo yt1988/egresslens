@@ -99,7 +99,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 .tun { font-size: 12px; }
 .ex.sk { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 12px 14px; border: 1px dashed var(--line); color: var(--muted); background: transparent; }
 
-/* findings: routing first, then AI region, warnings, and the port check */
+/* findings: routing first, then AI region, then the WebRTC and IPv6 checks */
 .fgroup { min-width: 0; }
 .fgroup + .fgroup { margin-top: 2px; }
 .frows { list-style: none; margin: 0; padding: 0; min-width: 0; }
@@ -136,12 +136,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 .fr[data-r="rtc"], .fr[data-r="v6"], .fr[data-r="tz"] { padding: 11px 0; }
 .fgroup .frows > .fr[data-r="rtc"]:first-child { border-top: 0; padding-top: 4px; }
 .fr[data-r="rtc"] .fr-v, .fr[data-r="v6"] .fr-v, .fr[data-r="tz"] .fr-v, .fr[data-r="ai"] .fr-v { color: var(--muted); }
-/* port check as a quiet row, stacked on narrow screens */
-.frows-rest { margin-top: 2px; }
-.fr[data-r="port"] { grid-template-columns: 18px max-content minmax(0, 1fr); column-gap: 10px; row-gap: 0; padding: 10px 0 2px; align-items: start; border-top: 1px solid var(--line); }
-.fr[data-r="port"] .st { grid-column: 1; grid-row: 1; }
-.fr[data-r="port"] .fr-l { grid-column: 2; grid-row: 1; color: var(--muted); font-size: 14px; font-weight: 400; }
-.fr[data-r="port"] .fr-v { grid-column: 3; grid-row: 1; margin: 0; font-size: 14px; color: var(--fg); }
+/* expiry note: no port check row; the dedicated port probes stay in the probe list */
 
 /* inline chips and flags inside finding sentences */
 .fr-v .lt { margin: 0 1px; vertical-align: middle; position: relative; top: -1px; height: 18px; min-width: 20px; }
@@ -260,7 +255,6 @@ svg.xi { width: .95em; height: .95em; flex: none; }
   .fo-r { grid-template-columns: minmax(0, 8fr) minmax(0, 12fr) minmax(0, 6fr); }
   .pr { grid-template-columns: minmax(0, 10fr) minmax(0, 9fr) 62px; }
   .pco, .pms { display: none; }
-  .fr[data-r="port"] { grid-template-columns: 18px max-content minmax(0, 1fr); }
 }
 @media (max-width: 520px) {
   .brand-name { display: none; }
@@ -275,9 +269,6 @@ svg.xi { width: .95em; height: .95em; flex: none; }
   .ex-n { display: none; }
   .ex-more { padding: 10px 12px 12px; }
   .sec-h { margin-bottom: 6px; }
-  .fr[data-r="port"] { grid-template-columns: 18px minmax(0, 1fr); row-gap: 2px; }
-  .fr[data-r="port"] .fr-l { grid-column: 2; grid-row: 1; }
-  .fr[data-r="port"] .fr-v { grid-column: 2; grid-row: 2; }
   .fr[data-r="except"] { grid-template-columns: max-content minmax(0, 1fr); }
   .xl { white-space: normal; }
 }
