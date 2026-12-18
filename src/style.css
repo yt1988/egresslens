@@ -20,6 +20,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 /* ===== hero: verdict and share beside each other; left column exits, right column findings ===== */
 .hero { padding: 30px 32px 22px; display: flex; flex-direction: column; gap: 24px; }
 .share-btn { flex: none; align-self: flex-start; margin-top: -3px; background: var(--panel); height: 34px; padding: 0 12px; font-size: 13px; }
+.share-ghost { visibility: hidden; pointer-events: none; }
 .share-btn svg { width: 15px; height: 15px; }
 .share-btn:disabled { opacity: .5; cursor: default; }
 .shared { display: none; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink); font-weight: 500; }

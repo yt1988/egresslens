@@ -557,17 +557,18 @@
   // the result's one-line verdict under the headline, the share button beside it; hidden until there is a result
   function renderVerdict() {
     const on = S.done && S.exits.length > 0, v = on && verdict();
-    const box = $("#verdict"), share = $("#share");
+    const box = $("#verdict"), share = $("#share"), ghost = box.querySelector(".share-ghost");
     // a run in progress keeps the block (and its space) on screen with a skeleton line: the conclusion is painted at
     // the end, and reserving its height is what keeps that from moving everything below it (#144, CLS).
-    // Share sits beside the verdict and only exists once a result is in.
+    // Share sits beside the verdict and only exists once a result is in; its hidden twin balances the centering so
+    // the dot and the sentence stay centered whether the button is there or not.
     const running = !S.done && (S.gen > 0 || S.shared);
     box.hidden = !(on || running);
     box.classList.toggle("running", running);
-    share.hidden = !on;
+    share.hidden = !on; if (ghost) ghost.hidden = !on;
     if (box.hidden) return;
     if (running) {
-      $("#vTxt").innerHTML = '<span class="v-run"><span class="v-run-t"><span class="v-mod" id="runProg"></span><span class="v-mod" id="runFound"></span></span><span class="v-runbar" aria-hidden="true"><i id="runFill"></i></span></span>';
+      $("#vTxt").innerHTML = '<span class="v-run"><span class="v-run-t"><span class="v-mod" id="runFound"></span><span class="v-mod" id="runProg"></span></span><span class="v-runbar" aria-hidden="true"><i id="runFill"></i></span></span>';
       delete box.dataset.v;
       box.classList.remove("bad");
       share.disabled = true;
