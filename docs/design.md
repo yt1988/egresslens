@@ -34,11 +34,12 @@ asks about 60 destinations at once and groups the addresses they report into exi
   i.5). So `.tip` sits in `src/page.html` with a sentence in it (an empty one is not painted), painted opaque at load
   and shrunk to nothing (`scale(0)`); hover only fills and reveals it. This settles Chromium; WebKit can still record it
   as a candidate, which the field data does not see much of.
-- **Every exit says who saw it.** Each card groups the probes that reported it by vantage — this site (Cloudflare), our
-  Shanghai server, our Tokyo server, other checkpoints (named by themselves) — and the exit count sits under the
-  verdict. No group is a statement about the visitor's country: the site speaks to a global audience (tool-contract §0),
-  so our own machines are named by city and other destinations by their own names. A visitor who sees Beijing here and
-  Tokyo on a sibling tool then reads two destinations talking, not one tool being wrong.
+- **Every exit says who saw it.** Each card opens (the count sits beside the row) to group the probes that reported it
+  by vantage — this site (Cloudflare), our Shanghai server, our Tokyo server, other checkpoints (named by themselves)
+  — and the exit count sits in the verdict's meta line. No group is a statement about the visitor's country: the site
+  speaks to a global audience (tool-contract §0), so our own machines are named by city and other destinations by their
+  own names. A visitor who sees Beijing here and Tokyo on a sibling tool then reads two destinations talking, not one
+  tool being wrong. The AI region is the first finding shown, and the AI service group is the first in the probe list.
 - **The reference exit** for "abroad" is the abroad anchor; when it did not answer, the majority of IP lookup
   services, AI services and popular sites. Mainland sites have the same pair (their anchor, else their majority). A
   probe on another exit than its kind is an exception.
@@ -55,19 +56,16 @@ asks about 60 destinations at once and groups the addresses they report into exi
 - **STUN over WebRTC**: the only UDP a page can send. Many proxies carry only TCP, so a STUN server can see the local
   line while websites see the proxy, and any page can read that answer without a prompt.
 
-## STUN and the NAT type
+## STUN and the WebRTC leak
 
 - **One peer connection per STUN server** for the leak check, so each server's answer is its own. With several
   servers on one connection the browser merges identical candidates and the attribution is lost.
-- **One shared peer connection, every server at once**, for the NAT type: one local socket, so the candidates show
-  whether the public port depends on the destination. One public port for every server is a cone NAT (one of NAT1–3:
-  a browser can't tell those apart); a port per server is symmetric (NAT4).
-- A server that didn't answer looks the same as one whose candidate was merged, so "cone" needs two servers that each
-  saw that address on their own connection. Otherwise the row says it can't tell.
 - Google's STUN answers from mainland China only over IPv6, so two STUN servers that answer there over IPv4 were
-  added (Bilibili, Mango TV): the NAT type needs two over IPv4.
-- Behind a proxy (a TUN-mode client too) STUN sees the proxy's UDP exit, so the NAT measured is the proxy's. The row
-  says so when the UDP exit is a proxy.
+  added (Bilibili, Mango TV): they give the leak check answers from mainland China over IPv4.
+- Behind a proxy (a TUN-mode client too) STUN sees the proxy's UDP exit: the WebRTC row compares that UDP exit with
+  the exits websites see.
+- **No NAT-type test (2026-12-18).** The NAT type row and its shared peer connection were removed: telling a cone
+  NAT from a symmetric one belongs to a connectivity or gaming tool, not to finding which exit your traffic takes.
 
 ## One server of its own: fix the destination, vary port and protocol
 
@@ -86,8 +84,8 @@ every UDP port went direct, which no other probe could have shown.
   for IPv6) is at most a little over twice the smallest request.
 - **Ports**: 3478 (the STUN default), 19302 (Google's), 51820 (WireGuard's, which some rules single out) and one high
   port; 4433–10443 for TCP. 53 and 443 are left alone: a DNS server and other probes may want them.
-- The new STUN ports count for the WebRTC leak and the NAT type too: same IP on another port is the cleanest test of a
-  port-dependent mapping.
+- The new STUN ports count for the WebRTC leak too: same IP on another port is the cleanest test of a port-dependent
+  mapping.
 - **Where our own servers are is deploy data.** Their addresses arrive as `ms-anchors` / `ms-egress` `<meta>` tags
   that the hosting site writes into the page (on 1ms.dog the shell does it for every tool page); the repository keeps
   the ports, the parser and the placeholders. Without those values the page leaves those probes out (and says how many it runs) instead of falling

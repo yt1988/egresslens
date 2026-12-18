@@ -14,7 +14,9 @@
   const TW = { "zh-CN": "中国台湾", "zh-TW": "中國台灣", en: "Taiwan, China", ja: "中国台湾", ko: "중국 대만", es: "Taiwán, China", fr: "Taïwan, Chine", de: "Taiwan, China", pt: "Taiwan, China", ru: "Тайвань, Китай" };
   const country = cc => { if (cc === "TW") return TW[LANG]; try { return new Intl.DisplayNames([LANG], { type: "region" }).of(cc); } catch (e) { return cc; } };
   const flagCode = cc => cc === "TW" ? "cn" : cc.toLowerCase();
-  const flag = cc => /^[A-Z]{2}$/.test(cc || "") ? `<img class="flag" src="/flags/${flagCode(cc)}.svg" alt="" width="20" height="15">` : "";
+  const flag = (cc, alt = "") => /^[A-Z]{2}$/.test(cc || "") ? `<img class="flag" src="/flags/${flagCode(cc)}.svg" alt="${esc(alt)}" width="20" height="15">` : "";
+  // text of a value for reports and shared cards: flags read as their country name
+  const plainText = el => { const c = el.cloneNode(true); c.querySelectorAll("img[alt]").forEach(i => i.replaceWith(document.createTextNode(i.getAttribute("alt") || ""))); return c.textContent.trim(); };
   const list = a => a.join(t("join"));
   /* @lib */
   const bust = u => u + (u.includes("?") ? "&" : "?") + "_eg=" + Math.random().toString(36).slice(2, 10);
@@ -61,7 +63,7 @@
   }
   // a self-hosted copy runs fewer probes: say so instead of the number the build printed
   if (RUNNABLE.length !== PROBES.length) {
-    for (const el of document.querySelectorAll(".intro, .fo-all a")) {
+    for (const el of document.querySelectorAll(".fo-all a")) {
       if (el.firstChild && el.firstChild.nodeType === 3) el.firstChild.nodeValue = el.firstChild.nodeValue.replace(String(PROBES.length), String(RUNNABLE.length));
     }
   }
@@ -76,8 +78,6 @@
     if (p.g === "owncn") return t("name_anchor_cn") + " " + p.name;
     return p.g === "stack" ? p.name + " IPv" + p.fam : p.g === "udp" ? "STUN " + p.name : p.name;
   };
-  const isStun = p => p.read === "stun";
-
   // A probe that gives no address says why, as { why, n }: "timeout", "http" (n = status), "net" (no connection:
   // blocked by the network, the proxy or an ad blocker), "parse" (an answer without a usable address), "stun".
   const fail = (why, n) => Object.assign(new Error(why), { why, n });
@@ -126,27 +126,9 @@
     } finally { try { pc && pc.close(); } catch (e) {} }
   }
 
-  // the NAT type's probe: every STUN server on one peer connection (one socket), its srflx candidates (natOf in src/lib.mjs)
-  async function natProbe() {
-    if (!window.RTCPeerConnection) return [];
-    let pc;
-    try {
-      pc = new RTCPeerConnection({ iceServers: RUNNABLE.filter(isStun).map(p => ({ urls: p.url })) });
-      pc.createDataChannel("x");
-      const out = [];
-      const done = new Promise(res => {
-        pc.onicecandidate = e => { if (!e.candidate) return res(); const c = srflxAt(e.candidate.candidate); if (c) out.push(c); };
-        setTimeout(res, 5000);
-      });
-      await pc.setLocalDescription(await pc.createOffer());
-      await done;
-      return out;
-    } catch (e) { return []; } finally { try { pc && pc.close(); } catch (e) {} }
-  }
-
   /* ---------- state and rendering ---------- */
   // shared: a result from a link being shown (no addresses; nothing is tested until the visitor asks)
-  const S = { res: {}, ok: {}, ms: {}, why: {}, geo: {}, warp: "off", exits: [], finds: [], odd: {}, nat: null, done: false, gen: 0, shared: null };
+  const S = { res: {}, ok: {}, ms: {}, why: {}, geo: {}, warp: "off", exits: [], finds: [], odd: {}, done: false, gen: 0, shared: null };
   // The two route anchors' addresses (src/probes.mjs, anchor: "cn" | "intl"): an exit's path is which of them it
   // follows, and the routing row compares the two. Empty until each anchor answers.
   const anchorsOf = () => Object.fromEntries(PROBES.filter(p => p.anchor)
@@ -195,8 +177,8 @@
   const whereOf = e => [e.city, e.cc && country(e.cc)].filter(Boolean).join(", ") || "?";
   // an exit in plain text (the tooltip): its label and country
   const exTxt = l => { const e = S.exits.find(x => x.letter === l); return e ? `${l} ${e.cc ? country(e.cc) : whereOf(e)}` : l || ""; };
-  // in a sentence an exit is its chip and country: short, and the card above has the rest
-  const exRef = l => { const e = S.exits.find(x => x.letter === l); return e ? `${chip(l)} ${esc(e.cc ? country(e.cc) : whereOf(e))}` : esc(l); };
+  // in a sentence an exit is its chip and country flag: short, and the card above has the rest
+  const exRef = l => { const e = S.exits.find(x => x.letter === l); return e ? `${chip(l)} ${e.cc ? flag(e.cc, country(e.cc)) : esc(whereOf(e))}` : esc(l); };
   // While probes answer, the exits fill two slots drawn at the start (most visitors have a local line and a proxy);
   // an address shows once its network is known. The final sort, numbering and any extra exit come at the end.
   // a host can announce an IP quality check with <meta name="ipqs" content="https://…">: each address links to it
@@ -212,7 +194,9 @@
   // itself the link (an address, an AS number) has no icon: a dotted underline, and a title saying where it goes
   const EXT = '<svg xmlns="http://www.w3.org/2000/svg" class="xi" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 10v3.5H2.5V4H6"/></svg>';
   const asRef = n => ASN ? `<a class="asl" href="${esc(toolHref(ASN, "AS" + n))}" title="${esc(t("asn_title"))}" target="_blank" rel="noopener">AS${n}</a>` : "AS" + n;
-  const ipQ = ip => IPQS && !masked() ? `<a class="ipq" href="${esc(IPQS)}/?ip=${encodeURIComponent(ip)}" title="${esc(t("ipq_title"))}" target="_blank" rel="noopener">${esc(ip)}</a>` : esc(ipTxt(ip));
+  // an IPv6 address can wrap after its first four groups without splitting a group: the page is narrow on cards
+  const ipShown = ip => esc(ipTxt(ip)).replace(/^((?:[0-9a-fA-F]{1,4}:){4})/, "$1<wbr>");
+  const ipQ = ip => IPQS && !masked() ? `<a class="ipq" href="${esc(IPQS)}/?ip=${encodeURIComponent(ip)}" title="${esc(t("ipq_title"))}" target="_blank" rel="noopener">${ipShown(ip)}</a>` : ipShown(ip);
   // The checkpoints that saw this exit, grouped by who saw it: this site (Cloudflare), our Shanghai server, our Tokyo
   // server, or other checkpoints (named by themselves). Our own servers collapse to one tag per protocol with the
   // ports that saw this exit, instead of nine "本站（东京） TCP …". No group is a claim about the visitor's country.
@@ -238,18 +222,22 @@
   const seenBlock = e => {
     const rows = seenRows(e);
     if (!rows.length) return "";
-    return `<div class="seen"><span class="seen-h">${esc(t("ex_seen_n", { n: new Set(e.probes || []).size }))}</span>` +
-      rows.map(r => `<div class="tagg"><span class="tagk">${esc(r.label)}</span>${r.chips.map(c => `<span class="tag${c.own ? " own" : ""}">${esc(c.text)}</span>`).join("")}</div>`).join("") + `</div>`;
+    return `<div class="seen">` + rows.map(r => `<div class="seen-row"><span class="seen-k">${esc(r.label)}</span><span>${r.chips.map(c => esc(c.text)).join(t("join"))}</span></div>`).join("") + `</div>`;
   };
   const exCard = e => {
     // a shared result has no addresses: only which IP versions the exit has
     const ips = [4, 6].map(f => [f, e.ips.filter(ip => fam(ip) === f)]).map(([f, l]) => l.length ? `<span><em>IPv${f}</em>${l.map(ipQ).join(" · ")}</span>`
       : S.shared && e["v" + f] ? `<span><em>IPv${f}</em>•••</span>` : "").join("");
-    return `<li class="ex">${chip(e.letter, true)}<div class="ex-b">` +
+    const n = new Set(e.probes || []).size;
+    const aside = (e.relay ? `<div class="relay">${esc(t("ex_relay"))}</div>` : "") +
+      (tunOf(e) ? `<div class="m tun">${esc(t("ex_tun", { n: tunOf(e) }))}</div>` : "");
+    const body = seenBlock(e);
+    return `<li class="ex"><details class="ex-d"><summary class="ex-sum">${chip(e.letter, true)}<div class="ex-b">` +
       `<div class="where">${flag(e.cc)}<b>${esc(whereOf(e))}</b>${e.org || e.asn ? `<span class="m">${esc(e.org)}${e.asn ? (e.org ? " · " : "") + asRef(e.asn) : ""}</span>` : ""}</div>` +
-      `<div class="ips">${ips}</div>` + (e.relay ? `<div class="relay">${esc(t("ex_relay"))}</div>` : "") +
-      seenBlock(e) +
-      (tunOf(e) ? `<div class="m tun">${esc(t("ex_tun", { n: tunOf(e) }))}</div>` : "") + `</div></li>`;
+      `<div class="ips">${ips}</div></div>` +
+      `<span class="ex-n">${esc(t("ex_seen_n", { n }))}</span>` +
+      `<svg class="ex-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>` +
+      `</summary>` + (body || aside ? `<div class="ex-more">${aside}${body}</div>` : "") + `</details></li>`;
   };
   // the MSS 1ms.dog's TCP 443 read, when this exit carried that connection and the MSS suggests a tunnel
   const tunOf = e => { const r = (S.res.t443 || [])[0]; return r && e.ips.includes(r.ip) && tunneled(r.ip, r.mss) ? r.mss : 0; };
@@ -285,16 +273,21 @@
       for (const [k, x] of Object.entries(f.v)) {
         if (k === "list") v[k] = esc(list(x.map(NAME_OF)));
         else if (k === "groups") v[k] = x.map(g => t("v_except_some", { list: esc(list(g.list.map(id => id === "@v6" ? t("v6_sites") : NAME_OF(id)))), x: exRef(g.x) })).join(" · ");
-        else if (k === "x" && f.v.c) v[k] = `${chip(x)} ${esc(country(f.v.c))}`;
-        else if (typeof x === "string") v[k] = isExit(x) ? exRef(x) : /^[A-Z]{2}$/.test(x) ? esc(country(x)) : esc(x);
+        else if (k === "x" && f.v.c) v[k] = `${chip(x)} ${flag(f.v.c, country(f.v.c))}`;
+        else if (typeof x === "string") v[k] = isExit(x) ? exRef(x) : /^[A-Z]{2}$/.test(x) ? flag(x, country(x)) : esc(x);
       }
       li.classList.add("st-" + f.s); st.textContent = ST[f.s];
       li.classList.toggle("focus", row === D.focus);
-      val.innerHTML = (f.s === "none" ? esc(t("v_none")) : f.k === "some" ? v.groups : t(`v_${row}_${f.k}`, v) + (row === "port" && v.groups ? " · " + v.groups : "") + (f.v.dc ? esc(t("v_dc")) : "") + (f.v.multi ? esc(t("v_nat_multi")) : "") + (f.v.px ? esc(t("v_nat_px")) : "")) +
+      val.innerHTML = (f.s === "none" ? esc(t("v_none")) : f.k === "some" ? v.groups : t(`v_${row}_${f.k}`, v) + (row === "port" && v.groups ? " · " + v.groups : "") + (f.v.dc ? esc(t("v_dc")) : "")) +
         // a WebRTC leak or split routing: the privacy check shows what else gives the visitor away
         (WHO && ((row === "rtc" && f.s === "bad") || (row === "route" && f.k === "split")) ? ` <a class="xl" href="${esc(WHO + D.home[LANG])}" target="_blank" rel="noopener">${esc(t("who_link"))}${EXT}</a>` : "") +
         // the AI region: the unlock check tries each AI service from this route
         (UNLOCK && row === "ai" && f.s !== "none" && !S.shared ? ` <a class="xl" href="${esc(toolHref(UNLOCK, "ai/"))}" target="_blank" rel="noopener">${esc(t("unlock_link"))}${EXT}</a>` : "");
+    }
+    const wn = $("#warnN");
+    if (wn) {
+      const n = S.done ? ["rtc", "v6", "tz"].filter(r => S.finds[r] && (S.finds[r].s === "bad" || S.finds[r].s === "warn")).length : 0;
+      wn.textContent = n ? String(n) : ""; wn.hidden = !n;
     }
   }
   // A landing page's lead panel (WebRTC leak test, what ChatGPT and Claude see): one row per probe it is about,
@@ -380,13 +373,11 @@
     const text = r => {
       const v = document.querySelector(`#finds [data-r="${r}"] .fr-v`).cloneNode(true);
       v.querySelectorAll(".xl").forEach(a => a.remove());
-      return label(r) + t("colon") + v.textContent.trim();
+      return label(r) + t("colon") + plainText(v);
     };
     const ai = PROBES.filter(p => p.g === "ai").map(p => cfOf(p.id).loc).find(c => /^[A-Z]{2}$/.test(c || ""));
-    const nat = S.nat && S.nat.k !== "none" ? S.nat.k : "";
     const stats = [{ label: head("exits_h"), value: String(S.exits.length) }];
     if (ai) stats.push({ label: label("ai"), value: country(ai) });
-    if (nat) stats.push({ label: label("nat"), value: t("v_nat_" + nat).split(/\s*[：:]\s*/)[0] });
     stats.push({ label: head("probes_h"), value: `${RUNS.filter(p => S.ok[p.id]).length} / ${RUNS.length}` });
     const u = new URL(shareLink(false));
     post({
@@ -396,7 +387,7 @@
       facts: {
         exits: S.exits.map(e => ({ country: e.cc || null, isp: e.org || null, via: e.kind })),
         leak: F.rtc.s === "bad" || F.v6.s === "bad", split: F.route.k === "split",
-        ...(ai && { aiCountry: ai }), ...(nat && { nat: nat === "sym" ? "symmetric" : "cone" }),
+        ...(ai && { aiCountry: ai }),
       },
     });
     sendSize();
@@ -419,7 +410,7 @@
     leaveShared();
     const gen = ++S.gen;
     // clear everything the last run showed: exits, findings, and every probe row
-    Object.assign(S, { res: {}, ok: {}, ms: {}, why: {}, geo: {}, warp: "off", exits: [], finds: {}, odd: {}, nat: null, done: false, err: false });
+    Object.assign(S, { res: {}, ok: {}, ms: {}, why: {}, geo: {}, warp: "off", exits: [], finds: {}, odd: {}, done: false, err: false });
     renderExits(); renderGroups(); renderChecks(); renderFocus();
     $("#run").disabled = true; $("#run").classList.add("busy"); $("#run span").textContent = t("running"); renderVerdict();
     for (const p of PROBES) { renderRow(p); const c = document.querySelector("#p-" + p.id + " .pl"); if (c) c.innerHTML = ""; }
@@ -434,7 +425,6 @@
       lookups.push(fetch("https://api.ip.sb/geoip/" + encodeURIComponent(ip), { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(6000) })
         .then(r => r.ok ? r.json() : Promise.reject()).then(b => { const r = READERS.ipsb(b); if (gen === S.gen && r.geo) { S.geo[ip] = r.geo; live(); } }).catch(() => {}));
     };
-    const natP = D.focus ? Promise.resolve([]) : natProbe();
     let d = 0; setProg(0, RUNS.length);
     // Embedded: when the probes elsewhere all fail (an ad blocker takes them as a batch), say so at once rather than
     // after every timeout, and send no result. This site's own probe doesn't count: blockers leave it alone.
@@ -483,10 +473,7 @@
     if (gen !== S.gen) return;
     S.exits = groupExits(seenAll(), S.geo, GROUP_OF, S.warp, anchorsOf());
     const cf = Object.fromEntries(PROBES.map(p => [p.id, ((S.res[p.id] || [])[0] || {}).cf]).filter(([, c]) => c));
-    const seen = Object.fromEntries(RUNNABLE.filter(isStun).map(p => [p.id, (S.res[p.id] || []).map(r => r.ip)]));
-    S.nat = natOf(await natP, seen, S.exits);
-    if (gen !== S.gen) return;
-    S.finds = findings(PROBES, S.exits, cf, tzCc(), S.nat);
+    S.finds = findings(PROBES, S.exits, cf, tzCc());
     S.odd = oddProbes(PROBES, S.exits);
     S.done = true;
     renderExits(); renderChips(); renderChecks(); renderFocus(); for (const p of PROBES) renderRow(p); setProg(RUNS.length, RUNS.length);
@@ -527,14 +514,14 @@
   // Opening a result link shows that result, worked out again from what the link carries, and tests nothing until the
   // visitor asks for their own (the run button). Format and parsing: src/lib.mjs.
   function showShared(R) {
-    Object.assign(S, { res: {}, ok: {}, ms: {}, why: {}, geo: {}, exits: R.exits, nat: R.nat, shared: R, done: true, gen: 0 });
+    Object.assign(S, { res: {}, ok: {}, ms: {}, why: {}, geo: {}, exits: R.exits, shared: R, done: true, gen: 0 });
     for (const p of PROBES) {
       const r = R.rows[p.id]; if (!r) continue;
       S.ok[p.id] = !r.why; S.ms[p.id] = r.ms;
       if (r.why) S.why[p.id] = r.why; else S.res[p.id] = [{ ip: "", cf: r.cf }];
     }
     const cf = Object.fromEntries(Object.entries(R.rows).filter(([, r]) => r.cf && !r.why).map(([id, r]) => [id, r.cf]));
-    S.finds = findings(PROBES, S.exits, cf, R.tz, R.nat);
+    S.finds = findings(PROBES, S.exits, cf, R.tz);
     S.odd = oddProbes(PROBES, S.exits);
     eye.hidden = true;
     renderExits(); renderChips(); renderChecks(); renderGroups(); renderFocus(); renderVerdict(); for (const p of PROBES) renderRow(p);
@@ -560,6 +547,7 @@
     // the end, and reserving its height is what keeps that from moving everything below it (#144, CLS)
     const running = !S.done && (S.gen > 0 || S.shared);
     box.hidden = !(on || running);
+    share.hidden = box.hidden;
     if (box.hidden) return;
     if (running) {
       $("#vTxt").innerHTML = '<span class="v-skel"></span>';
@@ -589,7 +577,7 @@
       if (S.ok[p.id] == null) continue;
       rows[p.id] = S.ok[p.id] ? { l: of[p.id] || [], ms: S.ms[p.id], cf: ((S.res[p.id] || [])[0] || {}).cf } : { why: S.why[p.id] };
     }
-    const hash = encodeShare({ ts: S.shared ? S.shared.ts : Date.now(), tz: S.shared ? S.shared.tz : tzCc(), exits: S.exits, rows, place: withPlace, nat: S.nat });
+    const hash = encodeShare({ ts: S.shared ? S.shared.ts : Date.now(), tz: S.shared ? S.shared.tz : tzCc(), exits: S.exits, rows, place: withPlace });
     return location.origin + D.home[LANG] + "r/" + verdict() + "/" + hash;
   }
   $("#share").onclick = async () => {
@@ -634,6 +622,7 @@
       for (const n of li.querySelector(".fr-v").childNodes) {
         if (n.nodeType === 1 && n.classList.contains("xl")) continue;          // links stay on the page
         if (n.nodeType === 1 && n.classList.contains("lt")) toks.push({ chip: n.textContent });
+        else if (n.nodeType === 1 && n.classList.contains("flag")) toks.push({ w: (n.alt || "") + " " });
         else for (const w of (n.textContent || "").match(TOK) || []) toks.push({ w });
       }
       const lines = layout(m, kit, toks, VW), line = lines[0] || [];
@@ -731,7 +720,7 @@
   // answers. Same scope as a shared link's default: no address leaves unmasked, and city and network stay out (the
   // share dialog's own opt-in fields). The check rows are read back as the page words them, so no new strings.
   const rpLabel = r => { const el = document.querySelector(`#finds [data-r="${r}"] .fr-l`); return el ? el.textContent.trim() : ""; };
-  const rpValue = r => { const el = document.querySelector(`#finds [data-r="${r}"] .fr-v`); return el ? el.textContent.trim() : ""; };
+  const rpValue = r => { const el = document.querySelector(`#finds [data-r="${r}"] .fr-v`); return el ? plainText(el) : ""; };
   // a pick is one short line: the dialog already cuts them at 60 characters, cut here so the "…" is ours
   const rpPick = s => s.length > 60 ? s.slice(0, 59) + "…" : s;
   window.msReport = () => {
@@ -764,12 +753,11 @@
     const data = {
       v: 1, lang: LANG, shared: S.shared ? 1 : 0, ...(D.focus ? { focus: D.focus } : {}),
       verdict: v0 || null, warp: S.warp || "off", tz: tzCc() || null,
-      nat: S.nat && S.nat.k ? S.nat.k : null, ...(S.nat && S.nat.multi ? { natMulti: 1 } : {}),
       exits, checks,
       ...(Object.keys(fail).length ? { fail } : {}),
     };
     // what a visitor most often says is wrong, as "what it read" one-tap answers: each exit, the routing row, then
-    // every check that did not come out clean (leak, exceptions, ports, NAT, time zone…)
+    // every check that did not come out clean (leak, exceptions, ports, time zone…)
     const picks = [];
     for (const e of S.exits) picks.push(rpPick(`${e.letter}${t("colon")}${[e.cc ? country(e.cc) : "?", t("k_" + e.kind)].join(" · ")}`));
     for (const r of CHECKS) {

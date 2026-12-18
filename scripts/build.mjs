@@ -93,7 +93,7 @@ export async function build({ check = false } = {}) {
   const jsName = `app.${hash(js)}.js`, cssName = `app.${hash(css)}.css`;
 
   // static text the page already shows is not needed at runtime
-  const RUNTIME_SKIP = new Set(["seo_title", "seo_desc", "seo_kw", "h1", "intro", "faq", "faq_h", "foot", "lang_label", "probes_h", "exits_h", "finds_h", "close", "r_desc", "rtc_nav", "check_link", "lat_link", ...LANDS.map(l => "lp_" + l.id), ...CHECKS.map(r => "r_" + r)]);
+  const RUNTIME_SKIP = new Set(["seo_title", "seo_desc", "seo_kw", "h1", "intro", "faq", "faq_h", "foot", "lang_label", "probes_h", "exits_h", "finds_h", "split_h", "warn_h", "privacy_note", "close", "r_desc", "rtc_nav", "check_link", "lat_link", ...LANDS.map(l => "lp_" + l.id), ...CHECKS.map(r => "r_" + r)]);
   const path = slug => "/" + (slug ? slug + "/" : "");
   const N = PROBES.length;
   const pages = [], files = {};
@@ -117,8 +117,13 @@ export async function build({ check = false } = {}) {
     const groupsOf = (first, only) => [first, ...GROUPS.filter(g => g !== first)].filter(g => g && (!only || only.includes(g)))
       .map(g => `<div class="pg" data-g="${g}"${g === "own" || g === "owncn" ? " hidden" : ""}><h3>${esc(T("g_" + g))}<b class="pg-n"></b></h3>` +
         (NOTE[g] || []).map(k => `<p class="pg-note">${esc(T(k))}</p>`).join("") + `<ul>${PROBES.filter(p => p.g === g).map(row).join("")}</ul></div>`).join("\n");
-    // the check table's rows: label now, status and value once the probes are in
-    const checks = CHECKS.map(r => `<li class="fr" data-r="${r}"><i class="st"></i><span class="fr-l">${esc(T("r_" + r))}</span><span class="fr-v"><span class="bar"></span></span></li>`).join("");
+    // the findings column: routing, AI region, warnings and the port check, each grouped as the result reads
+    const checkRow = r => `<li class="fr" data-r="${r}"><i class="st"></i><span class="fr-l" data-colon="${esc(T("colon"))}">${esc(T("r_" + r))}</span><span class="fr-v"><span class="bar"></span></span></li>`;
+    const checks =
+      `<div class="fgroup"><div class="sec-h"><span>${esc(T("split_h"))}</span></div><ul class="frows">${checkRow("route")}${checkRow("except")}</ul></div>` +
+      `<div class="fgroup fgroup-ai"><ul class="frows">${checkRow("ai")}</ul></div>` +
+      `<div class="fgroup"><div class="sub-h"><span>${esc(T("warn_h"))}</span><span class="nbadge" id="warnN" hidden></span></div><ul class="frows">${checkRow("rtc")}${checkRow("v6")}${checkRow("tz")}</ul></div>` +
+      `<ul class="frows frows-rest">${checkRow("port")}</ul>`;
     const faqOf = list => list.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("\n");
     const langOpts = langs.map(([l, , , nm]) => `<option value="${l}"${l === lang ? " selected" : ""}>${esc(nm)}</option>`).join("");
     const home = Object.fromEntries(langs.map(([l, sl]) => [l, path(sl)]));
@@ -213,7 +218,7 @@ export async function build({ check = false } = {}) {
 > Free browser tool that shows every exit IP a visitor's traffic uses. ${N} probes are asked at once: sites in
 > mainland China, IP lookup services, AI services and popular sites (Cloudflare /cdn-cgi/trace on each one's own domain),
 > IPv4-only and IPv6-only hosts, and WebRTC STUN servers over UDP. The answers are grouped by network into exits
-> (local line or proxy), and the page reports split routing, per-service routes, WebRTC leaks, the NAT type (cone or symmetric), IPv6 leaks and
+> (local line or proxy), and the page reports split routing, per-service routes, WebRTC leaks, IPv6 leaks and
 > time-zone mismatches. Everything runs client-side; no results are sent to the site.
 
 - Page: ${SITE}/ (also ${langs.slice(1).map(([, s]) => "/" + s + "/").join(", ")})

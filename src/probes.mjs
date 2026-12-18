@@ -17,8 +17,9 @@
 //       and no third party), or this host's /cdn-cgi/trace where there is no shell. Its name and host come from the
 //       page (string self_name, the site's address).
 
-// group id → whether its probes stand for "abroad" when the page compares routes
-export const GROUPS = ["cn", "intl", "ai", "web", "stack", "udp", "own", "owncn"];
+// group id → whether its probes stand for "abroad" when the page compares routes. AI comes first in the list so the
+// probe list opens with the check the tool is best known for (ChatGPT, Claude and other AI services).
+export const GROUPS = ["ai", "cn", "intl", "web", "stack", "udp", "own", "owncn"];
 // The two anchors (1ms.dog's shared exit rules, docs/egress-contract.md §1): one destination in mainland China and one
 // abroad, neither in any split-tunnel list, on this site's own machines. What they see is the route no rule should
 // have changed, which is what tells a split route from an only-one-route; the kind (direct or proxy) still comes from
@@ -93,7 +94,7 @@ export const PROBES = [
   { id: "stun-google", g: "udp", name: "Google", host: "stun.l.google.com", url: "stun:stun.l.google.com:19302", read: "stun" },
   { id: "stun-twilio", g: "udp", name: "Twilio", host: "global.stun.twilio.com", url: "stun:global.stun.twilio.com:3478", read: "stun" },
   { id: "stun-mi", g: "udp", name: "Xiaomi", host: "stun.miwifi.com", url: "stun:stun.miwifi.com:3478", read: "stun" },
-  // two more that answer from mainland China, where Google's answers only over IPv6: the NAT type needs two over IPv4
+  // two more that answer from mainland China, where Google's answers only over IPv6: better WebRTC leak coverage there
   { id: "stun-bili", g: "udp", name: "Bilibili", host: "stun.chat.bilibili.com", url: "stun:stun.chat.bilibili.com:3478", read: "stun" },
   { id: "stun-hitv", g: "udp", name: "Mango TV", host: "stun.hitv.com", url: "stun:stun.hitv.com:3478", read: "stun" },
 
