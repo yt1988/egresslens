@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readProbe, srflxOf, groupExits, exitOfProbe, findings, oddProbes, maskIp, parseTrace, sameNet, encodeShare, parseShare, verdictOf, tunneled, tzCountry, vantageOf, ownEndpoints, ownUrl, runnableProbes, fetchWithAuth, authedRead } from "../src/lib.mjs";
+import { readProbe, srflxOf, groupExits, exitOfProbe, findings, oddProbes, exitRoles, maskIp, parseTrace, sameNet, encodeShare, parseShare, verdictOf, tunneled, tzCountry, vantageOf, ownEndpoints, ownUrl, runnableProbes, fetchWithAuth, authedRead } from "../src/lib.mjs";
 import { PROBES, GROUPS } from "../src/probes.mjs";
 import { isRelayIp } from "../src/relay.mjs";
 
@@ -278,7 +278,22 @@ test("checks: AI services that see an unsupported region", () => {
   const { seen } = scenario();
   const cf = { ...cfAll("JP"), claude: { loc: "HK" }, anthropic: { loc: "HK" } };
   const F = findings(PROBES, groupExits(seen, BOTH(), GROUP_OF, "off"), cf, "JP");
-  assert.deepEqual(F.ai, { s: "bad", k: "bad", v: { list: ["claude", "anthropic"], c: "HK" } });
+  assert.deepEqual(F.ai, { s: "bad", k: "bad", v: { list: ["claude", "anthropic"], c: "HK", x: "P" } });
+});
+
+test("exit roles: what each exit card carries, matching the findings", () => {
+  const { seen } = scenario();
+  const E = groupExits(seen, BOTH(), GROUP_OF, "off");
+  const F = findings(PROBES, E, cfAll("JP"), "CN");
+  assert.deepEqual(exitRoles(E, F), {
+    D: [{ k: "cn" }, { k: "except" }, { k: "rtc", bad: true }, { k: "v6", bad: true }],
+    P: [{ k: "intl" }, { k: "ai" }],
+  });
+  // one exit for everything: one "all" tag, no split destinations
+  const only = PROBES.filter(p => p.read !== "stun").map(p => ({ ip: p.fam === 6 ? "2001:db8::1" : "1.2.3.4", probe: p.id }));
+  const geo = { "1.2.3.4": { cc: "US", asn: 7922, org: "Comcast" }, "2001:db8::1": { cc: "US", asn: 7922, org: "Comcast" } };
+  const E1 = groupExits(only, geo, GROUP_OF, "off"), F1 = findings(PROBES, E1, cfAll("US"), "US");
+  assert.deepEqual(exitRoles(E1, F1)["?"], [{ k: "all" }, { k: "ai" }, { k: "v6" }]);
 });
 
 test("checks: one exit, a service on its own route, no WebRTC answer", () => {

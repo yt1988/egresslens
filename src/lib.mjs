@@ -271,7 +271,7 @@ export function findings(probes, exits, cf) {
   else {
     const bad = seen.filter(id => AI_BLOCKED.has(cf[id].loc));
     const x = majority(ids("ai"), of), e = x && byL[x];
-    R.ai = bad.length ? { s: "bad", k: "bad", v: { list: bad, c: cf[bad[0]].loc } }
+    R.ai = bad.length ? { s: "bad", k: "bad", v: { list: bad, c: cf[bad[0]].loc, x } }
       : { s: "ok", k: "ok", v: { x, c: cf[seen[0]].loc, dc: !!(e && e.dc) } };
   }
   // WebRTC: UDP sees the direct line while websites abroad (most of them) go through a proxy. A site routed direct
@@ -291,6 +291,25 @@ export function findings(probes, exits, cf) {
     : v6 && v4 && v6 !== v4 && byL[v6].kind === "direct" && byL[v4].kind === "proxy" ? { s: "bad", k: "leak", v: { a: v6 } }
     : { s: "ok", k: "ok", v: { a: v6 || exits.find(e => e.v6).letter } };
   return R;
+}
+// What each exit carries, as short tags beside its address card: the destination groups it serves, the AI check, the
+// exceptions, and the WebRTC / IPv6 paths that point at it. Tags flagged bad are the ones an alert row names.
+// Returns exit letter → [{ k, bad? }] in the order they are shown.
+export function exitRoles(exits, finds) {
+  const roles = Object.fromEntries(exits.map(e => [e.letter, []]));
+  if (!finds || !finds.route || finds.route.s === "none") return roles;
+  const add = (l, k, bad) => {
+    if (!roles[l] || roles[l].some(r => r.k === k)) return;
+    roles[l].push(bad ? { k, bad: true } : { k });
+  };
+  const r = finds.route;
+  if (r.k === "split") { add(r.v.a, "cn"); add(r.v.b, "intl"); }
+  else if (r.k === "one") add(r.v.a, "all");
+  if (finds.ai && finds.ai.s !== "none" && finds.ai.v.x) add(finds.ai.v.x, "ai");
+  if (finds.except && finds.except.k === "some") for (const g of finds.except.v.groups) add(g.x, "except");
+  if (finds.rtc && finds.rtc.s !== "none" && finds.rtc.v.a) add(finds.rtc.v.a, "rtc", finds.rtc.s === "bad");
+  if (finds.v6 && finds.v6.s !== "none" && finds.v6.v.a) add(finds.v6.v.a, "v6", finds.v6.s === "bad");
+  return roles;
 }
 // Probe rows that stand out, by probe id: { k: "odd", x, y } a probe on another exit (x) than most of its kind (y:
 // mainland sites against mainland sites, everything else against sites abroad), or { k: "leak", x } a STUN server

@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { transform } from "esbuild";
 import { PROBES, GROUPS } from "../src/probes.mjs";
-import { CHECKS, VERDICTS } from "../src/lib.mjs";
+import { VERDICTS } from "../src/lib.mjs";
 
 const SITE = (process.env.SITE_URL || "https://egress.1ms.dog").replace(/\/+$/, "");
 const pub = new URL("../public/", import.meta.url), src = new URL("../src/", import.meta.url);
@@ -33,7 +33,7 @@ export const LANGS = [["en", "", "en_US", "English"], ["zh-CN", "zh-cn", "zh_CN"
 // Runs before first paint: apply the saved theme, and mark a shared result (#r=…) so its line has its space at once.
 // On the English root and on every shared-result page, send visitors to their language's page (a saved choice first,
 // then the browser languages); crawlers and readers of the page's language stay.
-export const PREPAINT = `(function(){var d=document.documentElement,th=null,s=null;try{th=localStorage.getItem("egress:theme");s=localStorage.getItem("egress:lang")}catch(e){}if(th==="light"||th==="dark")d.setAttribute("data-theme",th);if(/^#r=/.test(location.hash))d.setAttribute("data-shared","");if(!d.hasAttribute("data-root"))return;var P=JSON.parse(d.getAttribute("data-paths")||"{}"),l=null;try{var q=new URLSearchParams(location.search).get("lang");if(P[q])l=q}catch(e){}if(!l&&P[s])l=s;for(var ls=navigator.languages||[navigator.language||"en"],i=0;!l&&!s&&i<ls.length;i++){var x=String(ls[i]).toLowerCase(),b=x.split("-")[0];l=b==="zh"?(/tw|hk|mo|hant/.test(x)?"zh-TW":"zh-CN"):P[b]?b:null}if(l&&l!==d.lang)location.replace(P[l]+location.hash)})();`;
+export const PREPAINT = `(function(){var d=document.documentElement,th=null,s=null;try{th=localStorage.getItem("egress:theme");s=localStorage.getItem("egress:lang")}catch(e){}if(th==="light"||th==="dark")d.setAttribute("data-theme",th);if(/^#r=/.test(location.hash)){d.setAttribute("data-shared","");var ml=document.createElement("link");ml.rel="modulepreload";ml.href="/assets/share/share.js?v=11";document.head.appendChild(ml);setTimeout(function(){d.setAttribute("data-shared-ready","")},4000)}if(!d.hasAttribute("data-root"))return;var P=JSON.parse(d.getAttribute("data-paths")||"{}"),l=null;try{var q=new URLSearchParams(location.search).get("lang");if(P[q])l=q}catch(e){}if(!l&&P[s])l=s;for(var ls=navigator.languages||[navigator.language||"en"],i=0;!l&&!s&&i<ls.length;i++){var x=String(ls[i]).toLowerCase(),b=x.split("-")[0];l=b==="zh"?(/tw|hk|mo|hant/.test(x)?"zh-TW":"zh-CN"):P[b]?b:null}if(l&&l!==d.lang)location.replace(P[l]+location.hash)})();`;
 
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const fill = (s, v) => { for (const k in v) s = s.split("{" + k + "}").join(v[k]); return s; };
@@ -93,7 +93,7 @@ export async function build({ check = false } = {}) {
   const jsName = `app.${hash(js)}.js`, cssName = `app.${hash(css)}.css`;
 
   // static text the page already shows is not needed at runtime
-  const RUNTIME_SKIP = new Set(["seo_title", "seo_desc", "seo_kw", "h1", "intro", "faq", "faq_h", "foot", "lang_label", "probes_h", "exits_h", "finds_h", "split_h", "warn_h", "privacy_note", "share_result", "close", "r_desc", "rtc_nav", "check_link", "lat_link", ...LANDS.map(l => "lp_" + l.id), ...CHECKS.map(r => "r_" + r)]);
+  const RUNTIME_SKIP = new Set(["seo_title", "seo_desc", "seo_kw", "h1", "intro", "faq", "faq_h", "foot", "lang_label", "probes_h", "finds_h", "split_h", "privacy_note", "share_result", "close", "r_desc", "rtc_nav", "check_link", "lat_link", ...LANDS.map(l => "lp_" + l.id)]);
   const path = slug => "/" + (slug ? slug + "/" : "");
   const N = PROBES.length;
   const pages = [], files = {};
@@ -117,12 +117,12 @@ export async function build({ check = false } = {}) {
     const groupsOf = (first, only) => [first, ...GROUPS.filter(g => g !== first)].filter(g => g && (!only || only.includes(g)))
       .map(g => `<div class="pg" data-g="${g}"${g === "own" || g === "owncn" ? " hidden" : ""}><h3>${esc(T("g_" + g))}<b class="pg-n"></b></h3>` +
         (NOTE[g] || []).map(k => `<p class="pg-note">${esc(T(k))}</p>`).join("") + `<ul>${PROBES.filter(p => p.g === g).map(row).join("")}</ul></div>`).join("\n");
-    // the findings column: routing, AI region, then the WebRTC and IPv6 checks
+    // the findings column: warnings first, then routing (the destination → exit distribution) and the AI region
     const checkRow = r => `<li class="fr" data-r="${r}"><i class="st"></i><span class="fr-l" data-colon="${esc(T("colon"))}">${esc(T("r_" + r))}</span><span class="fr-v"><span class="bar"></span></span></li>`;
     const checks =
-      `<div class="fgroup"><div class="sec-h"><span>${esc(T("split_h"))}</span></div><ul class="frows">${checkRow("route")}${checkRow("except")}</ul></div>` +
-      `<div class="fgroup fgroup-ai"><ul class="frows">${checkRow("ai")}</ul></div>` +
-      `<div class="fgroup"><div class="sub-h"><span>${esc(T("warn_h"))}</span><span class="nbadge" id="warnN" hidden></span></div><ul class="frows">${checkRow("rtc")}${checkRow("v6")}</ul></div>`;
+      `<div class="fgroup fgroup-warn"><div class="sec-h"><span id="warnH">${esc(T("warn_h"))}</span><span class="nbadge" id="warnN" hidden></span></div><ul class="frows">${checkRow("rtc")}${checkRow("v6")}</ul></div>` +
+      `<div class="fgroup fgroup-route"><div class="sec-h"><span>${esc(T("split_h"))}</span></div><ul class="frows">${checkRow("route")}${checkRow("except")}</ul></div>` +
+      `<div class="fgroup fgroup-ai"><div class="sec-h"><span>${esc(T("r_ai"))}</span></div><ul class="frows">${checkRow("ai")}</ul></div>`;
     const faqOf = list => list.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("\n");
     const langOpts = langs.map(([l, , , nm]) => `<option value="${l}"${l === lang ? " selected" : ""}>${esc(nm)}</option>`).join("");
     const home = Object.fromEntries(langs.map(([l, sl]) => [l, path(sl)]));
