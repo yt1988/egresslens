@@ -93,7 +93,7 @@ export async function build({ check = false } = {}) {
   const jsName = `app.${hash(js)}.js`, cssName = `app.${hash(css)}.css`;
 
   // static text the page already shows is not needed at runtime
-  const RUNTIME_SKIP = new Set(["seo_title", "seo_desc", "seo_kw", "h1", "intro", "faq", "faq_h", "foot", "lang_label", "probes_h", "exits_h", "finds_h", "split_h", "warn_h", "privacy_note", "close", "r_desc", "rtc_nav", "check_link", "lat_link", ...LANDS.map(l => "lp_" + l.id), ...CHECKS.map(r => "r_" + r)]);
+  const RUNTIME_SKIP = new Set(["seo_title", "seo_desc", "seo_kw", "h1", "intro", "faq", "faq_h", "foot", "lang_label", "probes_h", "exits_h", "finds_h", "split_h", "warn_h", "privacy_note", "share_result", "close", "r_desc", "rtc_nav", "check_link", "lat_link", ...LANDS.map(l => "lp_" + l.id), ...CHECKS.map(r => "r_" + r)]);
   const path = slug => "/" + (slug ? slug + "/" : "");
   const N = PROBES.length;
   const pages = [], files = {};
@@ -149,7 +149,7 @@ export async function build({ check = false } = {}) {
       // the 1ms.dog checkup, which runs this tool with the others, once the host announces it (<meta name="check">)
       .replace("{{checkLink}}", `<a class="xl" data-m="check" data-at="" target="_blank" rel="noopener" hidden>${esc(T("check_link"))}${EXT}</a>`).replace("{{focus}}", focusOf(land))
       .replace("{{groups}}", groupsOf(land && land.group, land && [land.group, "cn", "intl"])).replace("{{checks}}", checks).replace("{{faq}}", faqOf(v.faq)).replace("{{foot}}", esc(T("foot"))).replace("{{nav}}", navOf(land))
-      .replace("{{themeLabel}}", esc(T("th_system"))).replaceAll("{{closeLabel}}", esc(T("close")))
+      .replace("{{themeLabel}}", esc(T("th_system"))).replaceAll("{{closeLabel}}", esc(T("close"))).replace("{{shareLabel}}", esc(T("share_result")))
       .replace("{{data}}", JSON.stringify({ lang, paths, home, focus: land ? land.id : "", focusGroup: land ? land.group : "" }).replace(/</g, "\\u003c"));
 
     // the main page, then one landing page per check (LANDS), each with its own words and its own language versions

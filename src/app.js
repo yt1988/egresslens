@@ -545,25 +545,22 @@
   // the result's one-line verdict under the headline, the share button beside it; hidden until there is a result
   function renderVerdict() {
     const on = S.done && S.exits.length > 0, v = on && verdict();
-    const box = $("#verdict"), more = $("#exitN"), share = $("#share");
+    const box = $("#verdict"), share = $("#share");
     // a run in progress keeps the block (and its space) on screen with a skeleton line: the conclusion is painted at
-    // the end, and reserving its height is what keeps that from moving everything below it (#144, CLS)
+    // the end, and reserving its height is what keeps that from moving everything below it (#144, CLS).
+    // Share sits beside the verdict and only exists once a result is in.
     const running = !S.done && (S.gen > 0 || S.shared);
     box.hidden = !(on || running);
-    share.hidden = box.hidden;
+    share.hidden = !on;
     if (box.hidden) return;
     if (running) {
       $("#vTxt").innerHTML = '<span class="v-skel"></span>';
       delete box.dataset.v;
       box.classList.remove("bad");
-      more.textContent = "";
       share.disabled = true;
       return;
     }
-    // the count of exits found, for a visitor who sees one number here and another on a sibling tool
-    const many = S.exits.length > 1;
     $("#vTxt").textContent = t("vh_" + v);
-    more.textContent = many ? t("more_exits", { n: S.exits.length }) : "";
     share.disabled = false;
     box.classList.toggle("bad", v === "leak" || v === "ai");
     box.dataset.v = v;
