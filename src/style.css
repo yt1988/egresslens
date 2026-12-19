@@ -32,8 +32,8 @@ ul { list-style: none; margin: 0; padding: 0; }
 
 .hero-head { position: relative; display: flex; align-items: center; gap: 10px 16px; min-height: 34px; padding-bottom: 8px; }
 .hero-title { flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; gap: 4px 12px; }
-.hero-h { flex: none; margin: 0; font-size: 12px; line-height: 1.4; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); white-space: nowrap; }
-.hero-meta { min-width: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero-h { flex: none; margin: 0; font-size: 15px; line-height: 1.4; font-weight: 700; letter-spacing: -.01em; color: var(--fg); white-space: nowrap; }
+.hero-meta { min-width: 0; font-size: 12px; line-height: 1.45; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero-acts { flex: none; display: flex; align-items: center; gap: 4px 6px; }
 .hero-acts .mini { margin-left: 0; height: 34px; padding: 0 10px; border-radius: 8px; display: inline-flex; align-items: center; }
 .hero-acts .inline-act { height: 34px; padding: 0 8px; margin: 0; border-radius: 8px; }
@@ -346,7 +346,7 @@ svg.xi { width: .95em; height: .95em; flex: none; }
   .brand-name { display: none; }
   .hero { gap: 14px; padding-top: 16px; padding-bottom: 14px; }
   .hero-head { flex-wrap: wrap; gap: 8px 10px; padding-bottom: 8px; }
-  .hero-title { flex: 1 1 100%; }
+  .hero-title { flex: 1 1 100%; gap: 4px 8px; }
   .hero-acts { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
   .hero-acts .mini, .hero-acts .inline-act { height: 32px; }
   .share-btn { width: 32px; height: 32px; padding: 0; justify-content: center; gap: 0; }
