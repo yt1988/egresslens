@@ -387,7 +387,7 @@
   // While running, each probe group's heading in the list counts its answers.
   function renderGroups() {
     for (const g of GROUPS) {
-      const ids = PROBES.filter(p => p.g === g && (!p.need || p.url)).map(p => p.id), d = ids.filter(id => S.ok[id] != null).length;
+      const ids = PROBES.filter(p => p.g === g && (!p.need || p.url)).map(p => p.id), d = ids.filter(id => S.ok[id] === true).length;
       const el = document.querySelector(`[data-g="${g}"] .pg-n`);
       if (el) el.textContent = S.gen ? `${d} / ${ids.length}` : "";
     }
@@ -508,9 +508,12 @@
   }
   let runD = 0, runN = 0;
   const setMeta = text => { const el = $("#metaTxt"); if (el) el.textContent = text; };
+  // answered checkpoints: the same status sentence while running and when finished, and no-response probes left out
+  const okCount = () => RUNS.filter(p => S.ok[p.id] === true).length;
+  const statusMeta = (d, n) => t("run_prog", { d, n }) + " · " + t("run_found", { n: S.exits.length });
   function updateRunning() {
     if (S.done) return;
-    setMeta(t("run_prog", { d: runD, n: runN || RUNS.length }) + " · " + t("run_found", { n: S.exits.length }));
+    setMeta(statusMeta(okCount(), runN || RUNS.length));
     const fill = $("#runFill");
     if (fill) fill.style.transform = `scaleX(${runN ? Math.min(1, runD / runN) : 0})`;
   }
@@ -732,9 +735,10 @@
     if (head) head.classList.toggle("running", running);
     if (running) { updateRunning(); return; }
     if (!S.done) return;
-    const total = S.shared ? Object.keys(S.shared.rows || {}).length : RUNS.length;
-    setMeta(on ? t("run_found", { n: S.exits.length }) + (total ? " · " + t("done", { n: total }) : "")
-      : (total ? t("done", { n: total }) : ""));
+    const rows = S.shared ? Object.values(S.shared.rows || {}) : null;
+    const total = rows ? rows.length : RUNS.length;
+    const answered = rows ? rows.filter(r => r && !r.why).length : okCount();
+    setMeta(statusMeta(answered, total));
   }
 
   /* ---------- share: the shared dialog (/assets/share/, copied verbatim from 1ms-shell), a link that carries the result ---------- */
