@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Which IP addresses does the internet see you as? Rule-based proxies and VPNs pick a route per website, so one "what is my IP" check only sees its own route. [EgressLens](https://egress.1ms.dog) asks 74 probes at once and groups what they see into exits: **D** for a direct route, **P** for a proxy, **?** when the owner of an exit can't be looked up, numbered D1, D2, P1, P2… when there is more than one.
+Which IP addresses does the internet see you as? Rule-based proxies and VPNs pick a route per website, so one "what is my IP" check only sees its own route. [EgressLens](https://egress.1ms.dog) asks 74 probes at once and groups what they see into exits. Each exit is labelled in words — **Direct**, **Proxy** or **Can't tell** — and numbered ("Proxy 1", "Proxy 2") only when more than one of that kind exists; the internal letters in share links only pick each exit's colour.
 
 **Live:** https://egress.1ms.dog
 
@@ -38,6 +38,8 @@ is on; whether that route is direct or a proxy comes from who owns the address.
 
 From the answers the page reports split routing (mainland sites vs. abroad), services that take their own route, WebRTC leaks (UDP leaves through your own line while websites see a proxy), a tunnel hint from a small MSS, IPv6 leaks, and Cloudflare WARP. An exit inside Apple's published iCloud Private Relay ranges is named as that relay: it is a proxy path of Apple's, not the visitor's own proxy, and the location it shows is the alternative location Apple picked.
 
+The result is a grid of exit cards; each card carries its addresses, the destination tags it serves and any WebRTC/IPv6/AI findings (there is no separate verdict headline or findings column). While loading, two card-shaped skeletons hold the layout; the status line keeps the same wording and order throughout and counts only answered checkpoints (`检测点 51/54 · 已找到 3 条出口`).
+
 **Private by design:** the site is static files. Your browser talks to each probe directly; no result is sent to the site. The site's own probes (`/_ms/me`, the two anchors and the Tokyo server) send back the address they see and keep no record. "Hide IPs" masks addresses for screenshots.
 
 ## Self-hosting
@@ -60,7 +62,7 @@ npx wrangler deploy        # a static-assets Worker: no script, free and unmeter
 
 Without these tags the page leaves those probes out, starts from the public services only and says so; nothing falls back to a third party.
 
-On 1ms.dog the page can also run inside the connection checkup (check.1ms.dog): opened with `?embed=checkup` from the origin the host names in `<meta name="check">`, it shows only the exits and the findings (not the link to the checkup in the result card's foot, which appears once the host announces it), starts at once and posts its progress and result to that origin. Without that meta, as when self-hosted, `?embed` is ignored.
+On 1ms.dog the page can also run inside the connection checkup (check.1ms.dog): opened with `?embed=checkup` from the origin the host names in `<meta name="check">`, it shows only the result — the exit cards with their findings — (not the link to the checkup in the result card's foot, which appears once the host announces it), starts at once and posts its progress and result to that origin. Without that meta, as when self-hosted, `?embed` is ignored.
 
 To put your own domain into canonical links and the sitemap:
 
@@ -82,8 +84,8 @@ npm run og         # redraw the link-preview images in public/og/ after changing
 
 ```
 src/probes.mjs       the probes: group, URL and how to read each answer
-src/lib.mjs          pure logic (readers, exit grouping and D/P labels, findings), unit-tested
-src/app.js           browser code: runs the probes, renders exits, findings and rows
+src/lib.mjs          pure logic (readers, exit grouping and direct/proxy labels, findings), unit-tested
+src/app.js           browser code: runs the probes, renders the toolbar, exit cards, share card and probe rows
 src/page.html        page template; src/i18n/*.mjs strings for 10 languages (en is the reference)
 scripts/build.mjs    builds public/: pages per language, hashed assets, sitemap, robots, llms.txt, _headers
 ```

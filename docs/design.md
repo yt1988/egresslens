@@ -13,12 +13,15 @@ asks about 60 destinations at once and groups the addresses they report into exi
 - **iCloud Private Relay** leaves from Cloudflare and Akamai addresses, so its exit looks like a data-centre one. Apple
   publishes the egress ranges (`mask-api.icloud.com/egress-ip-ranges.csv`); the page cannot read that 12 MB list (no
   CORS header), so `src/relay.mjs` is a generated digest of it (`npm run relay`). An exit whose address is in the
-  digest keeps its P label and gets a sentence of its own: the location shown is the "alternative location" Apple
+  digest keeps its proxy kind and gets a sentence of its own: the location shown is the "alternative location" Apple
   picked for the visitor, which is exactly what the sites see.
-- **Direct (D), proxy (P) or can't tell (?)** comes from the network's owner: a cloud or hosting company, a VPN brand
+- **Direct, proxy or can't tell** comes from the network's owner: a cloud or hosting company, a VPN brand
   (regexes over the org name), an ASN on the data-centre list, or Cloudflare WARP is a proxy; a network whose owner no
   lookup knows is unknown, never read as direct. A residential proxy, or a VPN on an ISP's network, can't be told
-  apart this way, and the FAQ says so. The rules — with the data-centre, VPN, time-zone and AI-region tables — live in
+  apart this way, and the FAQ says so. The page shows those kinds in words in the page's language (Direct / Proxy /
+  Can't tell; Proxy 1, Proxy 2… only when more than one of a kind exists). The internal letters D / P / ? remain in
+  the share-link format, report data and the shade picked for each exit's marker, but they are not displayed as the
+  label. The rules — with the data-centre, VPN, time-zone and AI-region tables — live in
   the site-wide core `src/egress.js` (vendored from 1ms.dog, copied verbatim; `docs/egress-contract.md` there has
   them). Do not add a regex here: change the core, then re-copy it.
 - **An anchor says which route, not what kind.** Two probes sit at destinations no split-tunnel list names, one in
@@ -34,15 +37,50 @@ asks about 60 destinations at once and groups the addresses they report into exi
   i.5). So `.tip` sits in `src/page.html` with a sentence in it (an empty one is not painted), painted opaque at load
   and shrunk to nothing (`scale(0)`); hover only fills and reveals it. This settles Chromium; WebKit can still record it
   as a candidate, which the field data does not see much of.
-- **Every exit says who saw it.** Each card opens (the count sits beside the row) to group the probes that reported it
-  by vantage — this site (Cloudflare), our Shanghai server, our Tokyo server, other checkpoints (named by themselves)
-  — and the exit count sits in the verdict's meta line. No group is a statement about the visitor's country: the site
-  speaks to a global audience (tool-contract §0), so our own machines are named by city and other destinations by their
-  own names. A visitor who sees Beijing here and Tokyo on a sibling tool then reads two destinations talking, not one
-  tool being wrong. The AI region is the first finding shown, and the AI service group is the first in the probe list.
+- **Every exit says who saw it, and what it carries.** Each card carries its addresses, destination tags (mainland
+  China sites / sites abroad / all sites, exceptions, IPv6-only), pass tags (`✓ WebRTC`, `✓ IPv6`), tinted alert
+  blocks for WebRTC/IPv6 leaks, and the AI-region note on the exit AI services actually see. Its foot row ("N
+  checkpoints saw it") opens the checkpoints that reported that exit, grouped by vantage — this site (Cloudflare),
+  our Shanghai server, our Tokyo server, other checkpoints (named by themselves) — and lists any exception names for
+  that exit. No group is a statement about the visitor's country: the site speaks to a global audience
+  (tool-contract §0), so our own machines are named by city and other destinations by their own names. A visitor who
+  sees Beijing here and Tokyo on a sibling tool then reads two destinations talking, not one tool being wrong. The AI
+  service group is still the first in the probe list.
 - **The reference exit** for "abroad" is the abroad anchor; when it did not answer, the majority of IP lookup
   services, AI services and popular sites. Mainland sites have the same pair (their anchor, else their majority). A
   probe on another exit than its kind is an exception.
+
+## The result page: exit cards, loading and counts
+
+- **No top verdict, no right findings column (2026-12-18 evening).** The result starts with a slim toolbar: `你的出口`
+  on the left (same heading style as the probe section's `全部检测点`), the one-line status beside it, and `隐藏 IP`,
+  `重新检测`, `分享结果` on the right. The generic red verdict sentence was removed: almost every proxy ruleset
+  produced the same "IP leak: some traffic skips the proxy" line, so it added no information and pushed the exit
+  cards down. All conclusions now live inside the exit cards in a responsive grid (two columns on desktop, one on
+  narrow screens); red alert blocks inside a card carry the urgency. The old findings column stays in the DOM hidden:
+  the landing pages' lead panel and the report/embed payload still read it, but the main page does not display it.
+- **Status wording and counts stay the same through the run.** The module next to `你的出口` reads
+  `检测点 51/54 · 已找到 3 条出口` while running and when finished, in the same order and wording; only the numbers
+  move. The numerator counts **answered checkpoints**: timeouts and other no-response probes are excluded
+  (`8833639`, 2026-12-19). The thin progress bar still tracks finished attempts, so it reaches the end even when some
+  probes never answered; probe-group headings use the same answered/total rule (`常用网站 11 / 12` when one probe
+  timed out), and a shared result page counts non-failed rows out of all rows in its link. Each exit's "N checkpoints
+  saw it" has always counted only the probes that answered with that address. `已找到 N 条出口` changes only as
+  answering probes form new exits.
+- **Loading skeleton follows the finished card.** Two skeleton cards stand in for the usual direct + proxy pair:
+  each mirrors the finished anatomy (chip and place/network lines, two address lines, tag row, two finding blocks,
+  checkpoint row) and roughly its height (about 250px on desktop, 290px on narrow screens). The skeleton stays in
+  place while probes answer — only the status line and the probe rows below update live — and is replaced by the
+  finished cards in one step when every probe is in. This brought a normal run to CLS about 0.006 at 1100px and
+  0.0007 at 375px. The skeleton assumes two exits: when a third exit appears the grid naturally adds a row instead
+  of fitting the skeleton (measured three-exit CLS 0.092). A shared result page is painted only once the cards and
+  the received banner are both in place (`data-shared-ready`, set by prepaint, with a modulepreload and a fallback
+  timer), so its CLS is 0 at both 1100px and 375px.
+- **The share dialog card matches the page.** The card drawn in the share dialog no longer shows the old verdict or
+  the five-row check table: it has `你的出口` + `已找到 N 条出口`, one row per exit with word label, flag, place
+  (city and network when the visitor ticks the box) and role tags, then tinted WebRTC/IPv6 alert blocks and the AI
+  note. The static link-preview images `public/og/<lang>/<verdict>.png` (generated by `scripts/og.mjs`) are still the
+  old verdict + D/P chip style.
 
 ## What each kind of probe reads
 
@@ -97,8 +135,8 @@ every UDP port went direct, which no other probe could have shown.
   never "domestic speed" or how fast the site is from mainland China.
 - **No dedicated ports row (2026-12-18).** The result no longer draws a "ports and protocols" finding: the own-server
   port probes stay as checkpoints in the probe list (an exit that changes by port still shows up there and in the
-  exit grouping), but the page does not summarise them in the findings column. The time-zone finding row was removed
-  the same day; the share link still carries the time-zone country for old links and reports.
+  exit grouping), but the cards do not summarise them as a separate conclusion. The time-zone check was removed the
+  same day; the share link still carries the time-zone country for old links and reports.
 
 ## The tunnel hint from the MSS
 
@@ -119,8 +157,15 @@ doesn't fire in an iframe that isn't shown, so the size is also posted on each p
 ## Share links
 
 The result goes after the `#` (`#r=1|…`): browsers never send it to a server. The path is `/<lang>/r/<verdict>/`, so
-a link preview can state the verdict without the result. The receiver works the findings out again from the per-probe
-exits, so a shared result reads exactly like the sender's. Probes added later are simply absent from older links.
+the page's title, share text and a static link preview can state the internal verdict without the result; the page
+itself no longer displays that verdict sentence. The receiver works the findings out again from the per-probe exits,
+so a shared result reads exactly like the sender's. Probes added later are simply absent from older links.
+
+The share dialog draws the new card in the browser (see "The result page"): title + `已找到 N 条出口`, exit rows
+with word labels, flags, place/network (when shown) and role tags, then tinted WebRTC/IPv6 alerts and the AI note —
+no old verdict headline or five-row check table. The static preview images `public/og/<lang>/<verdict>.png` (built by
+`scripts/og.mjs` for the `/r/<verdict>/` pages) still use the old verdict headline and D/P chips until that script is
+redesigned.
 
 ## Wording
 
