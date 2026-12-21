@@ -2,7 +2,7 @@
 <html lang="ru" data-paths="{&quot;en&quot;:&quot;/r/ai/&quot;,&quot;zh-CN&quot;:&quot;/zh-cn/r/ai/&quot;,&quot;zh-TW&quot;:&quot;/zh-tw/r/ai/&quot;,&quot;ja&quot;:&quot;/ja/r/ai/&quot;,&quot;ko&quot;:&quot;/ko/r/ai/&quot;,&quot;es&quot;:&quot;/es/r/ai/&quot;,&quot;fr&quot;:&quot;/fr/r/ai/&quot;,&quot;de&quot;:&quot;/de/r/ai/&quot;,&quot;pt&quot;:&quot;/pt/r/ai/&quot;,&quot;ru&quot;:&quot;/ru/r/ai/&quot;}" data-root>
 <head>
 <meta charset="utf-8">
-<script>(function(){var d=document.documentElement,th=null,s=null;try{th=localStorage.getItem("egress:theme");s=localStorage.getItem("egress:lang")}catch(e){}if(th==="light"||th==="dark")d.setAttribute("data-theme",th);if(/^#r=/.test(location.hash)){d.setAttribute("data-shared","");var ml=document.createElement("link");ml.rel="modulepreload";ml.href="/assets/share/share.js?v=11";document.head.appendChild(ml);setTimeout(function(){d.setAttribute("data-shared-ready","")},4000)}if(!d.hasAttribute("data-root"))return;var P=JSON.parse(d.getAttribute("data-paths")||"{}"),l=null;try{var q=new URLSearchParams(location.search).get("lang");if(P[q])l=q}catch(e){}if(!l&&P[s])l=s;for(var ls=navigator.languages||[navigator.language||"en"],i=0;!l&&!s&&i<ls.length;i++){var x=String(ls[i]).toLowerCase(),b=x.split("-")[0];l=b==="zh"?(/tw|hk|mo|hant/.test(x)?"zh-TW":"zh-CN"):P[b]?b:null}if(l&&l!==d.lang)location.replace(P[l]+location.hash)})();</script>
+<script>(function(){var d=document.documentElement,th=null,s=null;try{th=localStorage.getItem("egress:theme");s=localStorage.getItem("egress:lang")}catch(e){}if(th==="light"||th==="dark")d.setAttribute("data-theme",th);var lg=null;if(!d.hasAttribute("data-ms-embed")){lg=document.createElement("link");lg.rel="preload";lg.as="image";lg.href=th==="dark"||(!th&&matchMedia("(prefers-color-scheme: dark)").matches)?"/assets/logo-dark.svg":"/assets/logo-light.svg";lg.setAttribute("fetchpriority","high");document.head.appendChild(lg)}if(/^#r=/.test(location.hash)){d.setAttribute("data-shared","");var ml=document.createElement("link");ml.rel="modulepreload";ml.href="/assets/share/share.js?v=11";document.head.appendChild(ml);setTimeout(function(){d.setAttribute("data-shared-ready","")},4000)}if(!d.hasAttribute("data-root"))return;var P=JSON.parse(d.getAttribute("data-paths")||"{}"),l=null;try{var q=new URLSearchParams(location.search).get("lang");if(P[q])l=q}catch(e){}if(!l&&P[s])l=s;for(var ls=navigator.languages||[navigator.language||"en"],i=0;!l&&!s&&i<ls.length;i++){var x=String(ls[i]).toLowerCase(),b=x.split("-")[0];l=b==="zh"?(/tw|hk|mo|hant/.test(x)?"zh-TW":"zh-CN"):P[b]?b:null}if(l&&l!==d.lang)location.replace(P[l]+location.hash)})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ИИ-сервисы видят регион, где они недоступны · IP-лупа</title>
 <meta name="description" content="Полный результат: какой выход видит каждый сайт, как разделён трафик и есть ли утечки. А потом проверьте своё подключение.">
@@ -23,7 +23,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://egress.1ms.dog/og/ru/ai.png">
-<link rel="preload" href="/assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<!-- the font loads with CSS, after the logo and scripts, so it does not take the first seconds of a slow connection -->
 <link rel="stylesheet" href="/assets/app.6de82e5a13.css">
 </head>
 <body>

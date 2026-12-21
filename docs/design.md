@@ -76,6 +76,16 @@ asks about 60 destinations at once and groups the addresses they report into exi
   of fitting the skeleton (measured three-exit CLS 0.092). A shared result page is painted only once the cards and
   the received banner are both in place (`data-shared-ready`, set by prepaint, with a modulepreload and a fallback
   timer), so its CLS is 0 at both 1100px and 375px.
+- **Preload the active logo and scripts; let the font wait (2026-12-21).** The contract requires both header logos
+  to be `loading="lazy"` in the markup (the shell adds it if missing), so after the layout no longer had a large
+  verdict sentence the 17 KB (brotli) `logo-light.svg` became the mobile LCP element discovered only after CSS layout
+  (~1.8s into a 375×667, 400ms RTT / 400kbps / 4× CPU load) and finished near 3.2s. Prepaint now preloads the active
+  theme's logo (saved/system theme; skipped in the embed) with high priority, and the head preloads the app bundle
+  and its strings script. The font preload was removed: it competed with the logo and the probe start, and came in
+  with CSS (`font-display: swap`, no measurable CLS). In the same throttled lab run the logo finished 3.19s → 1.71s,
+  DOMContentLoaded 2.74s → 2.47s, and probe rows p75 4.37s → 4.14s (before the card redesign: 4.17s); dark and light
+  preload only their own logo. This only changes discovery and ordering; asset sizes and the lazy logo files stay as
+  the shared contract requires.
 - **The share dialog card matches the page.** The card drawn in the share dialog no longer shows the old verdict or
   the five-row check table: it has `你的出口` + `已找到 N 条出口`, one row per exit with word label, flag, place
   (city and network when the visitor ticks the box) and role tags, then tinted WebRTC/IPv6 alert blocks and the AI

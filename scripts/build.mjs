@@ -33,7 +33,7 @@ export const LANGS = [["en", "", "en_US", "English"], ["zh-CN", "zh-cn", "zh_CN"
 // Runs before first paint: apply the saved theme, and mark a shared result (#r=…) so its line has its space at once.
 // On the English root and on every shared-result page, send visitors to their language's page (a saved choice first,
 // then the browser languages); crawlers and readers of the page's language stay.
-export const PREPAINT = `(function(){var d=document.documentElement,th=null,s=null;try{th=localStorage.getItem("egress:theme");s=localStorage.getItem("egress:lang")}catch(e){}if(th==="light"||th==="dark")d.setAttribute("data-theme",th);if(/^#r=/.test(location.hash)){d.setAttribute("data-shared","");var ml=document.createElement("link");ml.rel="modulepreload";ml.href="/assets/share/share.js?v=11";document.head.appendChild(ml);setTimeout(function(){d.setAttribute("data-shared-ready","")},4000)}if(!d.hasAttribute("data-root"))return;var P=JSON.parse(d.getAttribute("data-paths")||"{}"),l=null;try{var q=new URLSearchParams(location.search).get("lang");if(P[q])l=q}catch(e){}if(!l&&P[s])l=s;for(var ls=navigator.languages||[navigator.language||"en"],i=0;!l&&!s&&i<ls.length;i++){var x=String(ls[i]).toLowerCase(),b=x.split("-")[0];l=b==="zh"?(/tw|hk|mo|hant/.test(x)?"zh-TW":"zh-CN"):P[b]?b:null}if(l&&l!==d.lang)location.replace(P[l]+location.hash)})();`;
+export const PREPAINT = `(function(){var d=document.documentElement,th=null,s=null;try{th=localStorage.getItem("egress:theme");s=localStorage.getItem("egress:lang")}catch(e){}if(th==="light"||th==="dark")d.setAttribute("data-theme",th);var lg=null;if(!d.hasAttribute("data-ms-embed")){lg=document.createElement("link");lg.rel="preload";lg.as="image";lg.href=th==="dark"||(!th&&matchMedia("(prefers-color-scheme: dark)").matches)?"/assets/logo-dark.svg":"/assets/logo-light.svg";lg.setAttribute("fetchpriority","high");document.head.appendChild(lg)}if(/^#r=/.test(location.hash)){d.setAttribute("data-shared","");var ml=document.createElement("link");ml.rel="modulepreload";ml.href="/assets/share/share.js?v=11";document.head.appendChild(ml);setTimeout(function(){d.setAttribute("data-shared-ready","")},4000)}if(!d.hasAttribute("data-root"))return;var P=JSON.parse(d.getAttribute("data-paths")||"{}"),l=null;try{var q=new URLSearchParams(location.search).get("lang");if(P[q])l=q}catch(e){}if(!l&&P[s])l=s;for(var ls=navigator.languages||[navigator.language||"en"],i=0;!l&&!s&&i<ls.length;i++){var x=String(ls[i]).toLowerCase(),b=x.split("-")[0];l=b==="zh"?(/tw|hk|mo|hant/.test(x)?"zh-TW":"zh-CN"):P[b]?b:null}if(l&&l!==d.lang)location.replace(P[l]+location.hash)})();`;
 
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const fill = (s, v) => { for (const k in v) s = s.split("{" + k + "}").join(v[k]); return s; };
@@ -167,6 +167,8 @@ export async function build({ check = false } = {}) {
           offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } },
         { "@type": "FAQPage", inLanguage: lang, mainEntity: v.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }] };
       const head = [
+        `<link rel="preload" href="/assets/${sName}" as="script">`,
+        `<link rel="preload" href="/assets/${jsName}" as="script">`,
         `<title>${esc(v.title)}</title>`,
         `<meta name="description" content="${esc(desc)}">`,
         `<meta name="keywords" content="${esc(v.kw)}">`,
