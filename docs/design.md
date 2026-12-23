@@ -86,6 +86,24 @@ asks about 60 destinations at once and groups the addresses they report into exi
   DOMContentLoaded 2.74s → 2.47s, and probe rows p75 4.37s → 4.14s (before the card redesign: 4.17s); dark and light
   preload only their own logo. This only changes discovery and ordering; asset sizes and the lazy logo files stay as
   the shared contract requires.
+- **RUM review 2026-12-23 (#198): watch a full week, no code change.** The first mobile RUM after the preload fix
+  (12-21 12:16 → 12-23 12:07 CST, 102 page-painted loads) had first-screen LCP p75 **2,004 ms** (all page-painted
+  elements, excluding script-filled exit cards and status): better than the pre-redesign 12-16/17 baseline (2,104 ms,
+  n=178) and the pre-fix redesign window (2,578 ms, n=105). The report's `3,524* ms` is the largest page-painted
+  element's own p75 (`logo-light.svg`), not all first-screen samples. Post-fix `logo-light` p75 was 3,182 ms (n=47)
+  because of the slow tail: Safari 1,028 ms, WebView 1,420, ChromeMobile 2,196, Unknown Blink/WebKit 4,048 (TTFB
+  2,475 ms, FCP 3,192 ms); `lcpInitiatorType=link` for 11/12 Unknown, 17/17 ChromeMobile and 13/13 WebView logo LCPs
+  shows the preload is being used (WebKit reports `img` even for preloaded images, but Safari's logo p75 is 1,028 ms).
+  Cloudflare RUM has no colour-theme dimension (`largestContentfulPaintObjectScheme` is `https`/`unknown`, not
+  light/dark); as a proxy, dark-theme logo rows (`logo-dark`) were 15 loads at p75 2,396 ms, and a live browser check
+  with system light/dark and `ms_theme` cookie overrides requested only the active theme's logo in all four cases
+  (shell `prefs` runs before our prepaint; embed skips the logo preload and hides the header). Shared result pages
+  (`/r/…`, the hash never reaches the server) had mobile LCP p75 2,040 ms over 7 days (16 loads) and ~2.0–2.1 s after
+  the fix (10 loads), always the revealed result content, never the logo. Normal pages' 8.3 s all-LCP p75 is
+  script-filled result rows (render delay 7.9 s: probe answers arriving), not first paint. Phase breakdown for the
+  post-fix first screen: LCP 2,004 ms, FCP 1,540, TTFB 1,297, resource-load delay 100, load time 91, render delay
+  631 — CSS/DCL wait is not what holds LCP at 3.5 s. Since only ~48 h of data existed after the 12-21 fix, wait one
+  full week before considering further changes.
 - **The share dialog card matches the page.** The card drawn in the share dialog no longer shows the old verdict or
   the five-row check table: it has `你的出口` + `已找到 N 条出口`, one row per exit with word label, flag, place
   (city and network when the visitor ticks the box) and role tags, then tinted WebRTC/IPv6 alert blocks and the AI
