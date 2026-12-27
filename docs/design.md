@@ -104,6 +104,19 @@ asks about 60 destinations at once and groups the addresses they report into exi
   post-fix first screen: LCP 2,004 ms, FCP 1,540, TTFB 1,297, resource-load delay 100, load time 91, render delay
   631 — CSS/DCL wait is not what holds LCP at 3.5 s. Since only ~48 h of data existed after the 12-21 fix, wait one
   full week before considering further changes.
+- **Error beacon review 2026-12-27 (#206): watch, no code change.** The four `zh-CN` rows of
+  `Uncaught SyntaxError: "undefined" is not valid JSON` in the last 7 days (12-26 20:07:14/15) are one visit to
+  `/zh-cn/` from a desktop US client with a canned Chrome 56 UA; the modern V8 wording shows it is not a real
+  Chrome 56, and a live Chromium load of the page produces no error. The same signature has appeared since 11-09
+  only from one Android phone (23113RKC6C) in in-app WebViews (QQ Browser / Twitter), and on `who.1ms.dog` as well.
+  It began after 1ms.dog enabled Cloudflare's Google Tag Gateway on 11-02, which injects the same-origin `/metrics/`
+  gtag.js into every tool page; native `JSON.parse` SyntaxErrors carry no script location, so the beacon reports
+  the document URL `:1:1` with an empty script name whichever same-origin script threw, and that gtag bundle has
+  unguarded `JSON.parse` calls. The page's own parses do not explain it: the prepaint `data-paths` parse is
+  skipped on `/zh-cn/` (no `data-root`, and the fallback makes the argument a string), probe responses are parsed
+  inside `try`, and `#data` is build-generated valid JSON (a missing element would throw `TypeError`, an empty one
+  would say `Unexpected end of JSON input`). Leave the page unchanged and watch; the shell owns the injected
+  script. Recorded for the shell's `docs/decisions.md` egress section.
 - **The share dialog card matches the page.** The card drawn in the share dialog no longer shows the old verdict or
   the five-row check table: it has `你的出口` + `已找到 N 条出口`, one row per exit with word label, flag, place
   (city and network when the visitor ticks the box) and role tags, then tinted WebRTC/IPv6 alert blocks and the AI
