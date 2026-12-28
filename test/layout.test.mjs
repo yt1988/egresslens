@@ -7,7 +7,7 @@ import vm from "node:vm";
 
 const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
 const START = "/* Findings lead on phones";
-const END = 'phoneLayout.addEventListener("change", arrangeResults);';
+const END = 'else if (typeof phoneLayout.addListener === "function") phoneLayout.addListener(arrangeResults);';
 const from = app.indexOf(START), to = app.indexOf(END);
 assert.ok(from >= 0 && to > from, "the results layout block is in src/app.js");
 const block = app.slice(from, to + END.length);
@@ -15,7 +15,7 @@ const css = await readFile(new URL("../src/style.css", import.meta.url), "utf8")
 
 // A DOM only as large as the block uses: two columns, a focusable button in the exits' column, and a parent that
 // reparents (prepend) while remembering whether the browser dropped the focus.
-function harness(phone) {
+function harness(phone, legacy = false) {
   const doc = { activeElement: null, body: { name: "body" } };
   const node = (name, manual = []) => {
     const n = {
@@ -36,7 +36,7 @@ function harness(phone) {
   };
   const eye = node("eye"), exitsCol = node("exits-col", [eye]), findsCol = node("finds-col");
   const heroBody = node("hero-b", [exitsCol, findsCol]);
-  const media = { matches: !!phone, fns: [], addEventListener(t, fn) { if (t === "change") this.fns.push(fn); } };
+  const media = { matches: !!phone, fns: [], ...(legacy ? { addListener(fn) { this.fns.push(fn); } } : { addEventListener(t, fn) { if (t === "change") this.fns.push(fn); } }) };
   const sandbox = {
     document: {
       get activeElement() { return doc.activeElement; },
@@ -102,4 +102,12 @@ test("the code does not move on resize, and the markup and the landing-page rule
     const h = await readFile(new URL(`../public/${slug}.html`, import.meta.url), "utf8");
     assert.match(h, /class="col finds-col"/, slug);
   }
+});
+
+test("old MediaQueryList: addListener is used when addEventListener is missing", () => {
+  const h = harness(false, true);
+  assert.equal(typeof h.media.addEventListener, "undefined");
+  assert.equal(h.media.fns.length, 1, "addListener registered the change handler");
+  h.media.matches = true; h.media.fns.forEach(f => f());
+  assert.deepEqual(h.heroBody.children.map(x => x.name), ["finds-col", "exits-col"]);
 });

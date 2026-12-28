@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readProbe, srflxOf, groupExits, exitOfProbe, findings, oddProbes, exitRoles, maskIp, parseTrace, sameNet, encodeShare, parseShare, verdictOf, tunneled, tzCountry, vantageOf, ownEndpoints, ownUrl, runnableProbes, fetchWithAuth, authedRead } from "../src/lib.mjs";
+import { readProbe, srflxOf, groupExits, exitOfProbe, findings, oddProbes, exitRoles, maskIp, parseTrace, sameNet, encodeShare, parseShare, verdictOf, tunneled, tzCountry, vantageOf, ownEndpoints, ownUrl, runnableProbes, fetchWithAuth, authedRead, fromEntries, flatMap, settleAll } from "../src/lib.mjs";
 import { PROBES, GROUPS } from "../src/probes.mjs";
 import { isRelayIp } from "../src/relay.mjs";
 
@@ -415,4 +415,25 @@ test("checks: NAT type and port/time-zone rows are not part of the result any mo
   assert.equal("tz" in F, false);
   assert.equal(srflxOf("candidate:1 1 udp 1677729535 114.254.73.157 60797 typ srflx raddr 0.0.0.0 rport 0 generation 0"), LOCAL4);
   assert.equal(srflxOf("candidate:1 1 udp 2122260223 abc.local 60797 typ host generation 0"), null);
+});
+
+test("old-kernel helpers: fromEntries, flatMap and settleAll work with the newer APIs removed", async () => {
+  const saved = { fromEntries: Object.fromEntries, allSettled: Promise.allSettled, flatMap: Array.prototype.flatMap };
+  try {
+    delete Object.fromEntries; delete Promise.allSettled; delete Array.prototype.flatMap;
+    assert.equal(typeof Object.fromEntries, "undefined");
+    assert.equal(typeof Promise.allSettled, "undefined");
+    assert.equal(typeof Array.prototype.flatMap, "undefined");
+    assert.deepEqual(fromEntries([["a", 1], ["b", 2]]), { a: 1, b: 2 });
+    assert.deepEqual(parseTrace("ip=203.0.113.4\nloc=JP"), { ip: "203.0.113.4", loc: "JP" });
+    assert.deepEqual(flatMap([1, 2], x => [x, x * 10]), [1, 10, 2, 20]);
+    const r = await settleAll([Promise.resolve(3), Promise.reject(new Error("x"))]);
+    assert.equal(r.length, 2);
+    assert.deepEqual(r.map(x => x.status), ["fulfilled", "rejected"]);
+    assert.equal(r[0].value, 3);
+  } finally {
+    Object.fromEntries = saved.fromEntries;
+    Promise.allSettled = saved.allSettled;
+    Array.prototype.flatMap = saved.flatMap;
+  }
 });

@@ -127,3 +127,15 @@ test("checkup embed: only from the host's <meta name=check>, messages to that or
   for (const [l, slug] of LANGS) assert.match(await page(slug), new RegExp(`<span class="foot-note"><span data-i="privacy_note">[^<]*</span><a class="xl" data-m="check" data-at="" target="_blank" rel="noopener" hidden>${I[l].check_link}<svg`), l + ": checkup link");
   assert.ok(css.includes(":root[data-ms-embed] .quest"));
 });
+
+test("share component is loaded at its own VERSION (v12)", async () => {
+  const share = await readFile(new URL("../public/assets/share/share.js", import.meta.url), "utf8");
+  const v = /export const VERSION = (\d+);/.exec(share);
+  assert.ok(v, "share.js VERSION");
+  assert.equal(v[1], "12");
+  const h = await page("zh-cn");
+  assert.ok(h.includes(`/assets/share/share.js?v=${v[1]}`), "prepaint preloads the current share module");
+  const js = await readFile(new URL("../public/assets/" + /app\.[0-9a-f]+\.js/.exec(h)[0], import.meta.url), "utf8");
+  assert.ok(js.includes(`/assets/share/share.js?v=${v[1]}`), "app imports the current share module");
+  assert.doesNotMatch(js, /share\.js\?v=11/);
+});

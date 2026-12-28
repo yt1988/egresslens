@@ -33,7 +33,8 @@
     if (active && heroBody.contains(active) && document.activeElement !== active) active.focus({ preventScroll: true });
   };
   arrangeResults();
-  phoneLayout.addEventListener("change", arrangeResults);
+  if (typeof phoneLayout.addEventListener === "function") phoneLayout.addEventListener("change", arrangeResults);
+  else if (typeof phoneLayout.addListener === "function") phoneLayout.addListener(arrangeResults);
 
   /* ---------- theme and language ---------- */
   const thBtn = $("#theme"), TH = ["system", "light", "dark"];
@@ -49,7 +50,7 @@
   /* ---------- probes ---------- */
   // The browser's time zone → country from the shared core (src/egress.js), the site's one table.
   const tzCc = () => { try { return tzCountry(Intl.DateTimeFormat().resolvedOptions().timeZone) || ""; } catch (e) { return ""; } };
-  const GROUP_OF = Object.fromEntries(PROBES.map(p => [p.id, p.read === "stun" ? "udp" : p.g]));
+  const GROUP_OF = fromEntries(PROBES.map(p => [p.id, p.read === "stun" ? "udp" : p.g]));
   // This site's own measurement points come from the injected metas (docs/tool-contract.md §2). Their rows are drawn
   // hidden by the build; the ones without an endpoint stay hidden and are not run, so a self-hosted copy asks only the
   // public services. The ports stay in this repository; the metas say where the servers are.
@@ -95,7 +96,7 @@
       }
       return token;
     })
-    .catch(() => "").finally(() => { renewing = null; }));
+    .catch(() => "").then(token => { renewing = null; return token; }));
   async function httpProbe(p) {
     let r;
     try { r = await fetchWithAuth(fetch, bust(p.url), { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(7000) }, { read: p.read, token: authToken(), renew: renewToken }); }
@@ -131,7 +132,7 @@
   const S = { res: {}, ok: {}, ms: {}, why: {}, geo: {}, warp: "off", exits: [], finds: [], odd: {}, done: false, gen: 0, shared: null };
   // The two route anchors' addresses (src/probes.mjs, anchor: "cn" | "intl"): an exit's path is which of them it
   // follows, and the routing row compares the two. Empty until each anchor answers.
-  const anchorsOf = () => Object.fromEntries(PROBES.filter(p => p.anchor)
+  const anchorsOf = () => fromEntries(PROBES.filter(p => p.anchor)
     .map(p => [p.anchor, ((S.res[p.id] || [])[0] || {}).ip]).filter(([, ip]) => ip));
   const masked = () => store.get(K.mask) === "1";
   const ipTxt = ip => masked() ? maskIp(ip) : ip;
@@ -312,7 +313,7 @@
     const excGroups = S.done && S.finds && S.finds.except && S.finds.except.k === "some"
       ? S.finds.except.v.groups.filter(g => g.x === e.letter) : [];
     const excBlock = excGroups.length
-      ? `<div class="seen"><div class="seen-row"><span class="seen-k">${esc(t("r_except"))}</span><span>${esc(list(excGroups.flatMap(g => g.list.map(id => id === "@v6" ? t("v6_sites") : NAME_OF(id)))))}</span></div></div>`
+      ? `<div class="seen"><div class="seen-row"><span class="seen-k">${esc(t("r_except"))}</span><span>${esc(list(flatMap(excGroups, g => g.list.map(id => id === "@v6" ? t("v6_sites") : NAME_OF(id)))))}</span></div></div>`
       : "";
     const aside = (e.relay ? `<div class="relay">${esc(t("ex_relay"))}</div>` : "") +
       (tunOf(e) ? `<div class="m tun">${esc(t("ex_tun", { n: tunOf(e) }))}</div>` : "");
@@ -540,7 +541,10 @@
   const sendSize = () => { const n = Math.ceil(document.documentElement.getBoundingClientRect().height); if (n !== sentH) post({ type: "size", height: sentH = n }); };
   if (EMBED) {
     document.documentElement.setAttribute("data-ms-embed", "checkup");
-    new ResizeObserver(sendSize).observe(document.documentElement);
+    // ResizeObserver is Safari 13.1+ / Chrome 64+: the checkup's iframe still gets the height at load and on every
+    // progress/result step without it (setProg and postResult call sendSize), it just misses other DOM changes.
+    if (typeof ResizeObserver === "function") new ResizeObserver(sendSize).observe(document.documentElement);
+    else { sendSize(); addEventListener("load", sendSize); }
   }
   // the result, as the checkup report reads it: the page's headline, a few numbers, the check rows that say something
   // (worst first, as the page words them) and facts for its rules across tools
@@ -572,7 +576,7 @@
   }
 
   /* ---------- a run ---------- */
-  const seenAll = () => PROBES.flatMap(p => (S.res[p.id] || []).map(r => ({ ip: r.ip, probe: p.id, ...(p.fam ? { stack: true } : {}) })));
+  const seenAll = () => flatMap(PROBES, p => (S.res[p.id] || []).map(r => ({ ip: r.ip, probe: p.id, ...(p.fam ? { stack: true } : {}) })));
   // live view: only addresses whose network is known, so an address never shows as an exit of its own and then merges
   let raf = 0;
   const live = () => { if (raf) return; raf = requestAnimationFrame(() => {
@@ -585,6 +589,11 @@
   // direct exit from the proxy. (The abroad anchor lives in the Tokyo server group, which a landing page leaves out:
   // its route falls back to the majority of the probes abroad it does run.)
   const RUNS = D.focus ? RUNNABLE.filter(p => [D.focusGroup, "cn", "intl"].includes(p.g)) : RUNNABLE;
+  // Start the probes that settle the exits first (this site's own trace, the two route anchors, the geo-aware lookup
+  // services, AI traces, single-stack and STUN, then the rest). All still start in the same turn, so no timeout moves
+  // later; the browser's connection queue just gives the decisive answers a head start. Rows keep their display order.
+  const probeRank = p => p.self ? 0 : p.anchor ? 1 : ({ intl: 2, ai: 3, stack: 4, udp: 5, cn: 6, web: 7, own: 8, owncn: 9 }[p.g] ?? 10);
+  const START_ORDER = RUNS.map((p, i) => [p, i]).sort((a, b) => probeRank(a[0]) - probeRank(b[0]) || a[1] - b[1]).map(x => x[0]);
   async function run() {
     leaveShared();
     const gen = ++S.gen;
@@ -597,42 +606,9 @@
     // this site's own Cloudflare trace says whether WARP carries the traffic (absent when self-hosted elsewhere)
     fetch("/cdn-cgi/trace", { cache: "no-store", signal: AbortSignal.timeout(5000) }).then(r => r.ok ? r.text() : "")
       .then(x => { S.warp = parseTrace(x).warp || "off"; }).catch(() => {});
-    // an address no geo-aware probe has seen (text-only probes, WebRTC) is looked up right away, once per network
-    const lookups = [], looked = new Set();
-    const lookup = ip => {
-      if (geoOf(S.geo, ip) || looked.has(netOf(ip)) || looked.size >= 8) return;
-      looked.add(netOf(ip));
-      lookups.push(fetch("https://api.ip.sb/geoip/" + encodeURIComponent(ip), { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(6000) })
-        .then(r => r.ok ? r.json() : Promise.reject()).then(b => { const r = READERS.ipsb(b); if (gen === S.gen && r.geo) { S.geo[ip] = r.geo; live(); } }).catch(() => {}));
-    };
-    let d = 0; setProg(0, RUNS.length);
-    // Embedded: when the probes elsewhere all fail (an ad blocker takes them as a batch), say so at once rather than
-    // after every timeout, and send no result. This site's own probe doesn't count: blockers leave it alone.
-    let won = 0, lost = 0;
-    const blocked = () => { if (EMBED && !S.err && !won) { S.err = true; post({ type: "error", text: t("embed_blocked") }); } };
-    const blockT = EMBED && setTimeout(blocked, 15000);
-    await Promise.all(RUNS.map(async p => {
-      const t0 = performance.now();
-      let res = [];
-      try { res = await (p.read === "stun" ? stunProbe(p) : httpProbe(p)); } catch (e) { res = []; S.why[p.id] = { why: e.why || "net", n: e.n }; }
-      if (!res.length && !S.why[p.id]) S.why[p.id] = { why: "stun" };
-      if (gen !== S.gen) return;
-      S.ms[p.id] = p.read === "stun" ? null : performance.now() - t0;
-      S.ok[p.id] = res.length > 0; S.res[p.id] = res;
-      for (const r of res) if (r.geo && (r.geo.cc || r.geo.asn) && !S.geo[r.ip]) S.geo[r.ip] = r.geo;
-      // geo-aware answers first, so a lookup isn't spent on a network another probe is about to name
-      setTimeout(() => { if (gen === S.gen) for (const r of res) lookup(r.ip); }, 1200);
-      // this site's own probes don't count toward the ad-blocker guess: a blocker leaves them alone
-      if (!(p.self || p.anchor || p.g === "own" || p.g === "owncn")) { if (res.length) won++; else if (++lost >= 12) blocked(); }
-      renderRow(p); renderGroups(); setProg(++d, RUNS.length); live();
-    }));
-    clearTimeout(blockT);
-    if (gen !== S.gen) return;
-    for (const { ip } of seenAll()) lookup(ip);
-    await Promise.allSettled(lookups);
-    if (gen !== S.gen) return;
     // Ownership classification (ASN type, company type, privacy flags) is an optional extra lookup, one per IP;
-    // failures leave the shared fallback tables in charge and never hold the result back.
+    // failures leave the shared fallback tables in charge and never hold the result back. Start it as soon as an
+    // address's network is known instead of after every probe and geo lookup: it then overlaps the probe timeouts.
     const clsLookups = [], clsLooked = new Set();
     const classifyIp = ip => {
       if (!S.geo[ip] || clsLooked.has(ip) || clsLooked.size >= 8) return;
@@ -648,11 +624,46 @@
           live();
         }).catch(() => {}));
     };
+    // an address no geo-aware probe has seen (text-only probes, WebRTC) is looked up right away, once per network
+    const lookups = [], looked = new Set();
+    const lookup = ip => {
+      if (geoOf(S.geo, ip) || looked.has(netOf(ip)) || looked.size >= 8) return;
+      looked.add(netOf(ip));
+      lookups.push(fetch("https://api.ip.sb/geoip/" + encodeURIComponent(ip), { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(6000) })
+        .then(r => r.ok ? r.json() : Promise.reject()).then(b => { const r = READERS.ipsb(b); if (gen === S.gen && r.geo) { S.geo[ip] = r.geo; classifyIp(ip); live(); } }).catch(() => {}));
+    };
+    let d = 0; setProg(0, RUNS.length);
+    // Embedded: when the probes elsewhere all fail (an ad blocker takes them as a batch), say so at once rather than
+    // after every timeout, and send no result. This site's own probe doesn't count: blockers leave it alone.
+    let won = 0, lost = 0;
+    const blocked = () => { if (EMBED && !S.err && !won) { S.err = true; post({ type: "error", text: t("embed_blocked") }); } };
+    const blockT = EMBED && setTimeout(blocked, 15000);
+    await Promise.all(START_ORDER.map(async p => {
+      const t0 = performance.now();
+      let res = [];
+      try { res = await (p.read === "stun" ? stunProbe(p) : httpProbe(p)); } catch (e) { res = []; S.why[p.id] = { why: e.why || "net", n: e.n }; }
+      if (!res.length && !S.why[p.id]) S.why[p.id] = { why: "stun" };
+      if (gen !== S.gen) return;
+      S.ms[p.id] = p.read === "stun" ? null : performance.now() - t0;
+      S.ok[p.id] = res.length > 0; S.res[p.id] = res;
+      for (const r of res) if (r.geo && (r.geo.cc || r.geo.asn) && !S.geo[r.ip]) S.geo[r.ip] = r.geo;
+      for (const r of res) if (S.geo[r.ip]) classifyIp(r.ip);
+      // geo-aware answers first, so a lookup isn't spent on a network another probe is about to name
+      setTimeout(() => { if (gen === S.gen) for (const r of res) lookup(r.ip); }, 1200);
+      // this site's own probes don't count toward the ad-blocker guess: a blocker leaves them alone
+      if (!(p.self || p.anchor || p.g === "own" || p.g === "owncn")) { if (res.length) won++; else if (++lost >= 12) blocked(); }
+      renderRow(p); renderGroups(); setProg(++d, RUNS.length); live();
+    }));
+    clearTimeout(blockT);
+    if (gen !== S.gen) return;
+    for (const { ip } of seenAll()) lookup(ip);
+    await settleAll(lookups);
+    if (gen !== S.gen) return;
     for (const { ip } of seenAll()) classifyIp(ip);
-    await Promise.allSettled(clsLookups);
+    await settleAll(clsLookups);
     if (gen !== S.gen) return;
     S.exits = groupExits(seenAll(), S.geo, GROUP_OF, S.warp, anchorsOf());
-    const cf = Object.fromEntries(PROBES.map(p => [p.id, ((S.res[p.id] || [])[0] || {}).cf]).filter(([, c]) => c));
+    const cf = fromEntries(PROBES.map(p => [p.id, ((S.res[p.id] || [])[0] || {}).cf]).filter(([, c]) => c));
     S.finds = findings(PROBES, S.exits, cf);
     S.odd = oddProbes(PROBES, S.exits);
     S.done = true;
@@ -700,7 +711,7 @@
       S.ok[p.id] = !r.why; S.ms[p.id] = r.ms;
       if (r.why) S.why[p.id] = r.why; else S.res[p.id] = [{ ip: "", cf: r.cf }];
     }
-    const cf = Object.fromEntries(Object.entries(R.rows).filter(([, r]) => r.cf && !r.why).map(([id, r]) => [id, r.cf]));
+    const cf = fromEntries(Object.entries(R.rows).filter(([, r]) => r.cf && !r.why).map(([id, r]) => [id, r.cf]));
     S.finds = findings(PROBES, S.exits, cf);
     S.odd = oddProbes(PROBES, S.exits);
     eye.hidden = true;
@@ -713,9 +724,9 @@
     let shown = false;
     const reveal = () => { if (shown) return false; shown = true; clearTimeout(revealT); root.setAttribute("data-shared-ready", ""); return true; };
     const revealT = setTimeout(reveal, 1500);
-    import("/assets/share/share.js?v=11").then(({ received }) => {
+    import("/assets/share/share.js?v=12").then(({ received }) => {
       if (!shown && S.shared === R) S.banner = received({ lang: LANG, ts: R.ts, at: $(".hero"), test: () => $("#run").click() });
-    }).catch(() => {}).finally(reveal);
+    }).catch(() => {}).then(reveal);
   }
   function leaveShared() {
     if (S.badLink) { S.badLink = false; document.documentElement.removeAttribute("data-bad-link"); }
@@ -757,7 +768,7 @@
   }
   $("#share").onclick = async () => {
     if (!S.done || !S.exits.length) return;
-    const mod = await import("/assets/share/share.js?v=11").catch(() => null);
+    const mod = await import("/assets/share/share.js?v=12").catch(() => null);
     if (!mod) { window.msShareDown && window.msShareDown(); return; }
     const { share } = mod;
     share({
@@ -949,7 +960,7 @@
     }));
     // the check rows as the page decided them. Their "which probes" lists (except) are left out: the same
     // evidence is in each exit's probes, and the dialog cuts the JSON at 6 KB
-    const checks = Object.fromEntries(CHECKS.filter(r => S.finds[r]).map(r => {
+    const checks = fromEntries(CHECKS.filter(r => S.finds[r]).map(r => {
       const f = S.finds[r], v = { ...f.v };
       delete v.groups;
       return [r, { s: f.s, k: f.k, v }];

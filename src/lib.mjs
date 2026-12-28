@@ -7,6 +7,24 @@ import { groupExits as coreExitGroups, kindOf as coreKind, pathOf as corePath, A
 export const fromIpinfo = coreFromIpinfo;
 import { isRelayIp as relayIp } from "./relay.mjs";
 
+// Call-point fallbacks for old kernels (Chrome 57 / Safari 11 tails; no global polyfills, docs/decisions.md):
+// Object.fromEntries (Chrome 73 / Safari 12.1), Array.prototype.flatMap (Chrome 69 / Safari 12) and Promise.allSettled
+// (Chrome 76 / Safari 13) are missing below those versions. The modern path is unchanged when the API is there.
+export const fromEntries = entries => {
+  if (typeof Object.fromEntries === "function") return Object.fromEntries(entries);
+  const out = {};
+  for (const pair of entries) out[pair[0]] = pair[1];
+  return out;
+};
+export const flatMap = (list, fn) => {
+  if (typeof list.flatMap === "function") return list.flatMap(fn);
+  const out = [];
+  for (const x of list) for (const y of fn(x)) out.push(y);
+  return out;
+};
+export const settleAll = list => typeof Promise.allSettled === "function" ? Promise.allSettled(list)
+  : Promise.all(list.map(p => Promise.resolve(p).then(value => ({ status: "fulfilled", value }), reason => ({ status: "rejected", reason }))));
+
 /* ---------- addresses ---------- */
 export const fam = x => x.includes(":") ? 6 : 4;
 const V4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
@@ -26,7 +44,7 @@ export const maskIp = x => fam(x) === 6 ? v6g(x).slice(0, 2).map(g => g.replace(
 // Each reader gets the response body (JSON parsed when it parses) and returns { ip, geo?, cf? }
 // geo = { cc, city, asn, org }; cf = { colo, loc, warp } from a Cloudflare trace
 const geo = (cc, city, asn, org) => ({ cc: /^[A-Z]{2}$/.test(cc || "") ? cc : "", city: city || "", asn: asnNum(asn), org: String(org || "").replace(/^AS\d+\s*/, "") });
-export const parseTrace = text => Object.fromEntries(String(text).split("\n").map(l => l.split("=")).filter(p => p.length >= 2).map(([k, ...v]) => [k.trim(), v.join("=").trim()]));
+export const parseTrace = text => fromEntries(String(text).split("\n").map(l => l.split("=")).filter(p => p.length >= 2).map(([k, ...v]) => [k.trim(), v.join("=").trim()]));
 export const READERS = {
   text: b => ({ ip: String(b).trim().split(/\s+/)[0] }),
   trace: b => { const t = parseTrace(b); return { ip: t.ip, cf: { colo: t.colo || "", loc: t.loc || "", warp: t.warp || "off" } }; },
@@ -83,7 +101,7 @@ const anchorUrl = value => {
 const hostOfUrl = value => {
   try { const u = new URL(String(value || "")); return /^https?:$/.test(u.protocol) ? u.hostname : ""; } catch (e) { return ""; }
 };
-export function ownEndpoints(doc = globalThis.document) {
+export function ownEndpoints(doc = typeof document !== "undefined" ? document : undefined) {
   const A = coreEndpoints("ms-anchors", doc), E = coreEndpoints("ms-egress", doc);
   const echoes = String(E.echo || "").split(",").map(x => hostOfUrl(x.trim())).filter(Boolean);
   const stuns = [...new Set(String(E.stun || "").split(",").map(x => x.trim().replace(/:\d+$/, ""))
@@ -237,7 +255,7 @@ const AI_CHECK = ["chatgpt", "openai", "claude", "anthropic"];
 // s the status ("ok" | "warn" | "bad" | "info" | "none"), k the wording's variant, v the values it needs
 // (exit labels, probe ids, country codes).
 export function findings(probes, exits, cf) {
-  const of = exitOfProbe(exits), byL = Object.fromEntries(exits.map(e => [e.letter, e]));
+  const of = exitOfProbe(exits), byL = fromEntries(exits.map(e => [e.letter, e]));
   const ids = g => probes.filter(p => p.g === g).map(p => p.id);
   // The two anchor probes sit at destinations no split-tunnel list carries, so each shows the route mainland China
   // and the rest of the world take. A group's majority is the fallback when an anchor did not answer (or an old
@@ -276,7 +294,7 @@ export function findings(probes, exits, cf) {
   }
   // WebRTC: UDP sees the direct line while websites abroad (most of them) go through a proxy. A site routed direct
   // seeing the direct line too doesn't make it safe: any page, proxied or not, can read what STUN saw.
-  const udp = probes.filter(p => p.read === "stun" && of[p.id]).map(p => p.id), udpL = [...new Set(udp.flatMap(id => of[id]))];
+  const udp = probes.filter(p => p.read === "stun" && of[p.id]).map(p => p.id), udpL = [...new Set(flatMap(udp, id => of[id]))];
   const leaked = udpL.filter(l => byL[l].kind === "direct"), pxUdp = udpL.filter(l => byL[l].kind === "proxy");
   R.rtc = !udp.length ? { s: "ok", k: "none", v: {} }
     : leaked.length && ref && ref.kind === "proxy" ? { s: "bad", k: "leak", v: { a: leaked[0] } }
@@ -296,7 +314,7 @@ export function findings(probes, exits, cf) {
 // exceptions, and the WebRTC / IPv6 paths that point at it. Tags flagged bad are the ones an alert row names.
 // Returns exit letter → [{ k, bad? }] in the order they are shown.
 export function exitRoles(exits, finds) {
-  const roles = Object.fromEntries(exits.map(e => [e.letter, []]));
+  const roles = fromEntries(exits.map(e => [e.letter, []]));
   if (!finds || !finds.route || finds.route.s === "none") return roles;
   const add = (l, k, bad) => {
     if (!roles[l] || roles[l].some(r => r.k === k)) return;
@@ -315,7 +333,7 @@ export function exitRoles(exits, finds) {
 // mainland sites against mainland sites, everything else against sites abroad), or { k: "leak", x } a STUN server
 // that sees the direct line while websites abroad see a proxy.
 export function oddProbes(probes, exits) {
-  const of = exitOfProbe(exits), byL = Object.fromEntries(exits.map(e => [e.letter, e])), out = {};
+  const of = exitOfProbe(exits), byL = fromEntries(exits.map(e => [e.letter, e])), out = {};
   const ids = g => probes.filter(p => p.g === g).map(p => p.id);
   const cn = majority(ids("cn"), of), abroad = majority([...ids("intl"), ...ids("ai"), ...ids("web")], of) || cn;
   if (!abroad) return out;
@@ -359,13 +377,13 @@ export function verdictOf(finds, exits) {
 //           "x" and why it failed (t timeout, h<status> http, n net, p parse, s stun)
 //   an old link may end in "|n…" from the removed NAT row: it is accepted and ignored.
 const enc = v => encodeURIComponent(String(v ?? "")).replace(/[~,|:.]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase());
-const WHY = { timeout: "t", http: "h", net: "n", parse: "p", stun: "s" }, WHY_OF = Object.fromEntries(Object.entries(WHY).map(([k, v]) => [v, k]));
+const WHY = { timeout: "t", http: "h", net: "n", parse: "p", stun: "s" }, WHY_OF = fromEntries(Object.entries(WHY).map(([k, v]) => [v, k]));
 // rows: probe id → { l: exit labels, ms, cf: { colo, loc } } or { why: { why, n } }; place: include city and network
-const KIND = { direct: "i", proxy: "p", unknown: "u" }, KIND_OF = Object.fromEntries(Object.entries(KIND).map(([k, v]) => [v, k]));
+const KIND = { direct: "i", proxy: "p", unknown: "u" }, KIND_OF = fromEntries(Object.entries(KIND).map(([k, v]) => [v, k]));
 export function encodeShare({ ts, tz, exits, rows, place }) {
   const ex = exits.map(e => [e.cc, place ? e.city : "", place ? e.org : "", place && e.asn || "",
     (e.dc ? "d" : "") + (e.warp ? "w" : "") + (KIND[e.kind] || "") + (e.relay ? "r" : "") + (e.v4 ? "4" : "") + (e.v6 ? "6" : "")].map(enc).join("~")).join(",");
-  const at = Object.fromEntries(exits.map((e, i) => [e.letter, i]));
+  const at = fromEntries(exits.map((e, i) => [e.letter, i]));
   const rs = Object.entries(rows).map(([id, r]) => {
     const w = r.why || {}, cf = r.cf || {};
     const seen = r.l && r.l.length ? r.l.map(l => at[l]).join(".") : "x" + (WHY[w.why] || "n") + (w.why === "http" && w.n ? w.n : "");

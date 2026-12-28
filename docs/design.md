@@ -117,6 +117,33 @@ asks about 60 destinations at once and groups the addresses they report into exi
   inside `try`, and `#data` is build-generated valid JSON (a missing element would throw `TypeError`, an empty one
   would say `Unexpected end of JSON input`). Leave the page unchanged and watch; the shell owns the injected
   script. Recorded for the shell's `docs/decisions.md` egress section.
+- **Shared-result receiver and share component v12 (2026-12-28).** The shared `share.js`/`share.css`/`qr.js` are copied
+  from the shell at `VERSION 12` (prepaint, `received` and the share dialog all import `?v=12`). The received banner
+  is inserted before `.hero`, so the banner and its "test mine" button sit above the result cards and inside the first
+  screen on phones: at 375×667 (zh-CN/ru/de) the banner is y 115–237 with a full-width 44px button at y 180–224, the
+  toolbar's own test action is y 319–351 and the first exit card starts at y 373; at 1100×800 the banner is one 66px
+  row. No second primary CTA was added; the shell's v12 mobile flex-basis fix (`e756cd3`) keeps the text intrinsic
+  and the button uses `--ink-fg` (checked light `#fff` on teal, dark `#042f2a` on `#2dd4bf`).
+- **Probe start order and early ownership lookups (2026-12-28).** Probes now start in priority order — this site's
+  own trace, the two anchors, geo-aware lookup services, AI traces, single-stack, STUN, mainland, web, then the
+  own-port groups — while rows keep their display order and every probe still starts in the same turn, so no timeout
+  moves later. Ownership classification (ipinfo, optional and still awaited before the final render so a result never
+  appears and then changes) starts as soon as an address's network is known, overlapping the probe timeouts instead
+  of running after all probes and geo lookups. A/B at 375×667, 400 kbps / 400 ms / 4× CPU with the same shell and
+  local assets: normal mobile LCP 8,868 → 8,312 ms and exit cards 8,760 → 8,181 ms; with ipinfo delayed 6 s (slow or
+  blocked), LCP 13,324 → 10,092 ms and exit cards 13,210 → 9,983 ms; first answer and first exit count stayed at
+  ~1.84 s / ~2.09 s. The status line and probe rows already update per answer (answered/total and found exits);
+  measurement timeouts and probes are unchanged.
+- **Old-kernel audit (2026-12-28).** Call-point fallbacks without global polyfills: `Object.fromEntries`,
+  `Array.prototype.flatMap` and `Promise.allSettled` helpers in `src/lib.mjs` (modern path unchanged), `ownEndpoints`
+  default document without `globalThis`, no `Promise.prototype.finally` in token renewal or shared reveal,
+  `MediaQueryList.addListener` when `addEventListener` is missing, and an embed `ResizeObserver` guard (size still
+  sent at load and on every progress/result step). The build target stays `es2019 / chrome70 / safari12` because the
+  share dialog is loaded with dynamic `import()`. Verified in Playwright with `Promise.allSettled`,
+  `Object.fromEntries`, `Array.prototype.flatMap`, `Promise.prototype.finally`, `MediaQueryList.prototype.addEventListener`,
+  `Intl.DisplayNames`, `globalThis` and `ResizeObserver` removed: a normal run answered 65 probes and rendered 6
+  exits, the share dialog opened with a link, the shared page showed the banner and 2 exits, and the checkup embed
+  sent size/progress/result; unit tests cover the helpers and the `addListener` path.
 - **The share dialog card matches the page.** The card drawn in the share dialog no longer shows the old verdict or
   the five-row check table: it has `你的出口` + `已找到 N 条出口`, one row per exit with word label, flag, place
   (city and network when the visitor ticks the box) and role tags, then tinted WebRTC/IPv6 alert blocks and the AI
